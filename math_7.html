@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>國小五年級數學：面積大屏互動引導學習網</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Noto Sans TC', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden; /* 防止大屏誤觸捲動 */
+      background-color: #f8fafc;
+      user-select: none;
+    }
+    .canvas-no-scroll {
+      touch-action: none;
+    }
+    /* 方格紙背景 */
+    .grid-paper {
+      background-color: #ffffff;
+      background-image: 
+        linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+        linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    /* 翻牌卡片動畫 */
+    .flip-card-inner {
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .flipped .flip-card-inner {
+      transform: rotateY(180deg);
+    }
+    .flip-front, .flip-back {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-back {
+      transform: rotateY(180deg);
+    }
+    /* 彈跳動畫 */
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s ease-out forwards;
+    }
+    /* 自訂捲軸（僅在必要小區塊內使用） */
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-amber-50/50 text-slate-800">
+
+  <!-- 頂部單元與主題導航列 -->
+  <header class="bg-white border-b-4 border-amber-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm shrink-0 z-20">
+    <!-- 左側標題 -->
+    <div class="flex items-center gap-3">
+      <div class="bg-amber-500 text-white font-black px-3.5 py-1.5 rounded-2xl text-lg md:text-xl shadow-sm flex items-center gap-1.5">
+        <span>📐</span>
+        <span>五上數學・面積大屏教室</span>
+      </div>
+    </div>
+
+    <!-- 中央四大主題切換 -->
+    <nav id="topicNav" class="flex items-center gap-1.5 md:gap-2 flex-wrap">
+      <button data-topic="parallelogram" class="topic-btn px-3.5 py-2 rounded-xl font-bold text-base md:text-lg transition-all shadow-sm bg-amber-500 text-white ring-2 ring-amber-300">
+        1. 平行四邊形
+      </button>
+      <button data-topic="triangle" class="topic-btn px-3.5 py-2 rounded-xl font-bold text-base md:text-lg transition-all bg-slate-100 text-slate-700 hover:bg-amber-100">
+        2. 三角形
+      </button>
+      <button data-topic="trapezoid" class="topic-btn px-3.5 py-2 rounded-xl font-bold text-base md:text-lg transition-all bg-slate-100 text-slate-700 hover:bg-amber-100">
+        3. 梯形
+      </button>
+      <button data-topic="challenge" class="topic-btn px-3.5 py-2 rounded-xl font-bold text-base md:text-lg transition-all bg-slate-100 text-slate-700 hover:bg-amber-100">
+        4. 綜合挑戰（含高在外側）
+      </button>
+    </nav>
+
+    <!-- 右側教師模式開關 -->
+    <div class="flex items-center gap-3">
+      <label class="flex items-center gap-2 cursor-pointer bg-indigo-50 border-2 border-indigo-200 px-3 py-1.5 rounded-xl hover:bg-indigo-100 transition">
+        <input type="checkbox" id="teacherModeToggle" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer">
+        <span class="font-bold text-indigo-800 text-sm md:text-base">👩‍🏫 教師模式</span>
+      </label>
+    </div>
+  </header>
+
+  <!-- 次導航列：題目選擇 + 三階段闖關進度條 -->
+  <div class="bg-amber-100/70 border-b border-amber-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <!-- 題目切換按鈕組 -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="font-bold text-amber-900 text-sm md:text-base">題目進度：</span>
+      <div id="questionButtons" class="flex items-center gap-1.5"></div>
+      <button id="randomQuestionBtn" class="ml-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-3 py-1.5 rounded-xl text-sm md:text-base shadow-sm transition flex items-center gap-1">
+        <span>🎲</span><span>隨機出題</span>
+      </button>
+    </div>
+
+    <!-- 三階段關卡切換器 -->
+    <div class="flex items-center gap-2">
+      <button id="stepTab1" onclick="switchStage(1)" class="stage-tab px-4 py-1.5 rounded-full font-black text-sm md:text-base flex items-center gap-1.5 transition shadow-sm bg-orange-500 text-white">
+        <span class="bg-white text-orange-600 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-black">1</span>
+        <span>畫出「高」</span>
+        <span id="step1Check" class="hidden">✅</span>
+      </button>
+      <span class="text-amber-400 font-black">➔</span>
+      <button id="stepTab2" onclick="switchStage(2)" class="stage-tab px-4 py-1.5 rounded-full font-black text-sm md:text-base flex items-center gap-1.5 transition bg-white/70 text-slate-400 cursor-not-allowed">
+        <span class="bg-slate-200 text-slate-500 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-black">2</span>
+        <span>背誦公式</span>
+        <span id="step2Check" class="hidden">✅</span>
+      </button>
+      <span class="text-amber-400 font-black">➔</span>
+      <button id="stepTab3" onclick="switchStage(3)" class="stage-tab px-4 py-1.5 rounded-full font-black text-sm md:text-base flex items-center gap-1.5 transition bg-white/70 text-slate-400 cursor-not-allowed">
+        <span class="bg-slate-200 text-slate-500 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-black">3</span>
+        <span>手寫計算</span>
+        <span id="step3Check" class="hidden">✅</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 主工作區 (一屏自適應) -->
+  <main class="flex-1 relative overflow-hidden p-3 md:p-4 flex flex-col">
+
+    <!-- ==================== 第一關：大屏動手畫出「高」 ==================== -->
+    <section id="stage1View" class="w-full h-full flex flex-col lg:flex-row gap-3 md:gap-4">
+      <!-- 左側幾何互動畫布 -->
+      <div class="flex-1 bg-white rounded-3xl border-4 border-sky-200 shadow-md flex flex-col overflow-hidden relative">
+        <!-- 畫布頂部題目提示欄 -->
+        <div class="bg-sky-50 border-b-2 border-sky-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="qBadge" class="bg-sky-600 text-white font-bold px-3 py-1 rounded-lg text-sm">第 1 題</span>
+            <h2 id="qTitle" class="font-black text-lg md:text-xl text-slate-800">請畫出指定「底」上的「高」</h2>
+          </div>
+          <div class="flex items-center gap-2 text-sm md:text-base font-bold">
+            <span class="inline-flex items-center gap-1.5 bg-orange-100 text-orange-800 px-3 py-1 rounded-full border border-orange-300">
+              <span class="w-3.5 h-3.5 rounded-full bg-orange-600 inline-block"></span>
+              橘紅色粗線 ＝ 指定的「底」
+            </span>
+          </div>
+        </div>
+
+        <!-- 畫布容器 -->
+        <div id="geoCanvasContainer" class="flex-1 relative w-full h-full grid-paper canvas-no-scroll">
+          <canvas id="geoCanvas" class="w-full h-full block canvas-no-scroll"></canvas>
+
+          <!-- 浮動回饋訊息條 -->
+          <div id="geoFeedback" class="hidden absolute top-4 left-1/2 -translate-x-1/2 max-w-xl w-[92%] px-5 py-3 rounded-2xl shadow-xl border-2 text-center font-bold text-base md:text-lg z-10 animate-pop">
+          </div>
+
+          <!-- 虛擬三角板控制浮層 (當三角板開啟時顯示) -->
+          <div id="setSquareControls" class="hidden absolute bottom-3 left-3 bg-teal-900/90 text-white px-3.5 py-2 rounded-2xl shadow-lg flex items-center gap-2.5 z-10 backdrop-blur-sm">
+            <span class="text-sm font-bold text-teal-200">📐 三角板操作：</span>
+            <button onclick="rotateSetSquare(-15)" class="bg-teal-700 hover:bg-teal-600 active:scale-95 px-2.5 py-1 rounded-lg font-bold text-sm">↺ -15°</button>
+            <button onclick="rotateSetSquare(15)" class="bg-teal-700 hover:bg-teal-600 active:scale-95 px-2.5 py-1 rounded-lg font-bold text-sm">↻ +15°</button>
+            <button onclick="snapSetSquareToBase()" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-900 px-3 py-1 rounded-lg font-black text-sm shadow">
+              ✨ 一鍵貼齊底邊
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側工具與教學引導面板 -->
+      <div class="w-full lg:w-80 xl:w-96 bg-white rounded-3xl border-4 border-amber-200 shadow-md p-4 flex flex-col justify-between gap-3 shrink-0 overflow-y-auto thin-scroll">
+        <div class="space-y-3">
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5">
+            <h3 class="font-black text-amber-900 text-lg flex items-center gap-1.5 mb-1.5">
+              <span>💡</span><span>畫「高」小秘訣</span>
+            </h3>
+            <p id="qHintText" class="text-slate-700 font-medium text-sm md:text-base leading-relaxed">
+              從指定的<strong class="text-orange-600">橘紅色底邊</strong>對面的頂點，畫一條與底邊<strong class="text-sky-700">互相垂直（90°）</strong>的線段！
+            </p>
+          </div>
+
+          <!-- 輔助工具按鈕群 -->
+          <div class="space-y-2.5">
+            <div class="text-sm font-black text-slate-500 uppercase tracking-wider">大屏操作教具</div>
+
+            <button id="toggleSetSquareBtn" onclick="toggleSetSquare()" class="w-full py-3 px-4 rounded-2xl font-black text-base md:text-lg border-2 border-teal-500 bg-teal-50 text-teal-800 hover:bg-teal-100 active:scale-98 transition flex items-center justify-between shadow-sm">
+              <span class="flex items-center gap-2"><span>📐</span><span>虛擬直角三角板</span></span>
+              <span id="setSquareStatusBadge" class="bg-teal-600 text-white text-xs px-2.5 py-1 rounded-full">開啟</span>
+            </button>
+
+            <button id="toggleExtLineBtn" onclick="toggleExtensionLine()" class="w-full py-3 px-4 rounded-2xl font-black text-base md:text-lg border-2 border-purple-400 bg-purple-50 text-purple-800 hover:bg-purple-100 active:scale-98 transition flex items-center justify-between shadow-sm">
+              <span class="flex items-center gap-2"><span>📏</span><span>顯示底邊延長線</span></span>
+              <span id="extLineStatusBadge" class="bg-purple-200 text-purple-900 text-xs px-2.5 py-1 rounded-full">提示</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="resetUserLine()" class="py-3 px-3 rounded-2xl font-bold text-base bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition flex items-center justify-center gap-1.5 border border-slate-300">
+                <span>🔄</span><span>清除重畫</span>
+              </button>
+              <button onclick="demoCorrectHeight()" class="py-3 px-3 rounded-2xl font-bold text-base bg-indigo-100 hover:bg-indigo-200 text-indigo-800 active:scale-95 transition flex items-center justify-center gap-1.5 border border-indigo-300">
+                <span>🎬</span><span>演示畫法</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 數值解鎖卡片 -->
+          <div id="unlockedDimCard" class="hidden bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-3.5 animate-pop">
+            <div class="font-black text-emerald-800 text-base mb-1 flex items-center gap-1">
+              <span>🎉</span><span>成功畫出「高」！數值已解鎖：</span>
+            </div>
+            <div id="unlockedDimText" class="text-emerald-950 font-black text-lg bg-white px-3 py-2 rounded-xl border border-emerald-200 text-center">
+            </div>
+          </div>
+        </div>
+
+        <!-- 前往第二關按鈕 -->
+        <button id="goStage2Btn" onclick="switchStage(2)" disabled class="w-full py-3.5 px-4 rounded-2xl font-black text-lg md:text-xl shadow-md transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed">
+          <span>🔒 完成畫高解鎖下一關</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 第二關：引導記憶與背誦「面積公式」 ==================== -->
+    <section id="stage2View" class="hidden w-full h-full flex flex-col lg:flex-row gap-3 md:gap-4">
+      <!-- 左側：圖像推導原理卡片 -->
+      <div class="w-full lg:w-2/5 bg-white rounded-3xl border-4 border-emerald-200 shadow-md p-4 flex flex-col justify-between overflow-y-auto thin-scroll">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="bg-emerald-600 text-white font-black px-3 py-1 rounded-xl text-sm">圖像推導小幫手</span>
+            <span id="formulaShapeName" class="font-black text-xl text-emerald-900">平行四邊形</span>
+          </div>
+
+          <!-- 視覺推導 SVG 畫布 -->
+          <div class="bg-emerald-50/70 border-2 border-emerald-200 rounded-2xl p-3 mb-3 flex flex-col items-center">
+            <div id="derivationSvgBox" class="w-full h-44 flex items-center justify-center"></div>
+            <button id="animateDerivationBtn" onclick="playDerivationAnim()" class="mt-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-4 py-1.5 rounded-xl text-sm shadow transition flex items-center gap-1.5">
+              <span>✨</span><span>點擊演示圖形剪拼變化</span>
+            </button>
+          </div>
+
+          <!-- 推導文字說明 -->
+          <div id="derivationText" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 text-slate-800 font-bold text-base leading-relaxed">
+          </div>
+        </div>
+
+        <div class="mt-3 text-xs text-slate-500 font-bold text-center">
+          💡 理解圖形怎麼拼出來的，不用死背也能記住公式喔！
+        </div>
+      </div>
+
+      <!-- 右側：三種模式公式記憶訓練區 -->
+      <div class="flex-1 bg-white rounded-3xl border-4 border-amber-300 shadow-md p-4 md:p-5 flex flex-col justify-between overflow-y-auto thin-scroll">
+        <div>
+          <!-- 模式切換分頁 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-100">
+            <h3 class="font-black text-xl text-slate-800 flex items-center gap-2">
+              <span>🧠</span><span>公式記憶訓練場</span>
+            </h3>
+            <div class="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+              <button onclick="setFormulaMode('blocks')" id="fModeBlocks" class="fmode-btn px-3 py-1.5 rounded-xl font-black text-sm md:text-base bg-amber-500 text-white shadow-sm transition">
+                模式一：積木拼組
+              </button>
+              <button onclick="setFormulaMode('flip')" id="fModeFlip" class="fmode-btn px-3 py-1.5 rounded-xl font-black text-sm md:text-base text-slate-600 hover:bg-white transition">
+                模式二：蓋牌背誦
+              </button>
+              <button onclick="setFormulaMode('blind')" id="fModeBlind" class="fmode-btn px-3 py-1.5 rounded-xl font-black text-sm md:text-base text-slate-600 hover:bg-white transition">
+                模式三：全盲口訣
+              </button>
+            </div>
+          </div>
+
+          <!-- 模式一：積木拼組區 -->
+          <div id="modeBlocksArea" class="mt-4 space-y-4">
+            <p class="font-bold text-slate-600 text-base md:text-lg">
+              👇 請依序點擊下方的「公式積木」，拼出正確的<span id="blockTargetLabel" class="text-orange-600 font-black">平行四邊形面積</span>公式：
+            </p>
+
+            <!-- 拼組槽位 -->
+            <div class="bg-sky-50 border-3 border-dashed border-sky-300 rounded-2xl p-4 min-h-[88px] flex flex-wrap items-center justify-center gap-2.5">
+              <span class="font-black text-lg md:text-xl text-slate-700">面積 ＝</span>
+              <div id="formulaSlots" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+
+            <!-- 可選積木池 -->
+            <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+              <div class="text-xs font-black text-slate-400 mb-2.5">點擊積木填入上方空格（點擊上方已填積木可退回）：</div>
+              <div id="formulaPool" class="flex flex-wrap items-center justify-center gap-2.5"></div>
+            </div>
+
+            <div class="flex items-center justify-center gap-3">
+              <button onclick="clearFormulaSlots()" class="px-5 py-2.5 rounded-xl font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 text-base">
+                清空重拼
+              </button>
+              <button onclick="checkFormulaBlocks()" class="px-6 py-2.5 rounded-xl font-black bg-orange-500 hover:bg-orange-600 text-white text-lg shadow-md active:scale-95 transition">
+                ✅ 檢查公式是否正確
+              </button>
+            </div>
+          </div>
+
+          <!-- 模式二：蓋牌背誦挑戰區 -->
+          <div id="modeFlipArea" class="hidden mt-5 space-y-5">
+            <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3.5 text-indigo-900 font-bold text-base md:text-lg text-center">
+              🗣️ 請全班或上台同學大聲念出蓋住的公式，念完後點擊「？卡片」翻牌核對！
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-3 py-4">
+              <span class="font-black text-xl md:text-2xl text-slate-800">面積 ＝</span>
+              <div id="flipCardsContainer" class="flex flex-wrap items-center justify-center gap-3"></div>
+            </div>
+            <div class="flex justify-center gap-3">
+              <button onclick="resetFlipCards()" class="px-5 py-2.5 rounded-xl font-bold bg-slate-200 hover:bg-slate-300 text-slate-700">
+                🔄 全部蓋牌
+              </button>
+              <button onclick="revealAllFlipCards()" class="px-5 py-2.5 rounded-xl font-black bg-indigo-600 hover:bg-indigo-700 text-white shadow">
+                👀 全部翻開並完成背誦
+              </button>
+            </div>
+          </div>
+
+          <!-- 模式三：全盲背口訣檢核區 -->
+          <div id="modeBlindArea" class="hidden mt-5 space-y-5 text-center">
+            <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-5">
+              <div class="text-purple-700 font-bold text-base mb-1">終極口訣挑戰！現在畫面上沒有任何提示：</div>
+              <div id="blindShapePrompt" class="text-2xl md:text-3xl font-black text-purple-950 my-2">
+                請問「平行四邊形」的面積公式是什麼？
+              </div>
+              <p class="text-slate-600 font-bold text-base">請大聲背出來，再請老師或同學點擊下方按鈕揭曉！</p>
+            </div>
+
+            <div id="blindAnswerBox" class="hidden bg-emerald-100 border-3 border-emerald-400 rounded-2xl p-5 animate-pop">
+              <div class="text-sm font-black text-emerald-700 mb-1">標準面積公式：</div>
+              <div id="blindFormulaText" class="text-2xl md:text-3xl font-black text-emerald-950"></div>
+            </div>
+
+            <button onclick="revealBlindFormula()" class="px-8 py-3.5 rounded-2xl font-black bg-purple-600 hover:bg-purple-700 text-white text-xl shadow-lg active:scale-95 transition">
+              🎉 揭曉完整公式
+            </button>
+          </div>
+
+          <!-- 公式檢查回饋訊息 -->
+          <div id="formulaFeedback" class="hidden mt-4 p-3.5 rounded-2xl font-black text-center text-lg border-2 animate-pop"></div>
+        </div>
+
+        <!-- 前往第三關按鈕 -->
+        <button id="goStage3Btn" onclick="switchStage(3)" disabled class="mt-4 w-full py-3.5 px-4 rounded-2xl font-black text-lg md:text-xl shadow-md transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed">
+          <span>🔒 完成公式記憶解鎖手寫計算</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 第三關：大屏手寫計算過程與核對 ==================== -->
+    <section id="stage3View" class="hidden w-full h-full flex flex-col lg:flex-row gap-3 md:gap-4">
+      <!-- 左側：方格白板手寫計算區 -->
+      <div class="flex-1 bg-white rounded-3xl border-4 border-indigo-200 shadow-md flex flex-col overflow-hidden">
+        <!-- 題目已知條件列 -->
+        <div class="bg-indigo-50 border-b-2 border-indigo-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="bg-indigo-600 text-white font-black px-3 py-1 rounded-xl text-sm">題目條件</span>
+            <span id="calcConditionText" class="font-black text-base md:text-xl text-indigo-950">
+              平行四邊形：底 ＝ 12 cm，高 ＝ 8 cm
+            </span>
+          </div>
+          <span id="calcFormulaReminder" class="bg-amber-100 border border-amber-300 text-amber-900 font-bold px-3 py-1 rounded-full text-sm">
+            公式：底 × 高
+          </span>
+        </div>
+
+        <!-- 白板工具列 -->
+        <div class="bg-slate-100 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="setPenTool('black')" id="penBlack" class="pen-btn px-3 py-1.5 rounded-xl font-bold text-sm md:text-base bg-slate-800 text-white shadow flex items-center gap-1">
+              <span>🖊️</span><span>黑筆 (算式)</span>
+            </button>
+            <button onclick="setPenTool('red')" id="penRed" class="pen-btn px-3 py-1.5 rounded-xl font-bold text-sm md:text-base bg-white text-red-600 border border-slate-300 hover:bg-red-50 flex items-center gap-1">
+              <span>🖍️</span><span>紅筆 (約分/記號)</span>
+            </button>
+            <button onclick="setPenTool('highlighter')" id="penHighlighter" class="pen-btn px-3 py-1.5 rounded-xl font-bold text-sm md:text-base bg-white text-amber-600 border border-slate-300 hover:bg-amber-50 flex items-center gap-1">
+              <span>✨</span><span>螢光筆</span>
+            </button>
+            <button onclick="setPenTool('eraser')" id="penEraser" class="pen-btn px-3 py-1.5 rounded-xl font-bold text-sm md:text-base bg-white text-slate-700 border border-slate-300 hover:bg-slate-200 flex items-center gap-1">
+              <span>🧽</span><span>橡皮擦</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="undoHandwriting()" class="px-3 py-1.5 rounded-xl font-bold text-sm bg-white border border-slate-300 hover:bg-slate-200 text-slate-700">
+              ↩️ 上一步
+            </button>
+            <button onclick="clearHandwriting()" class="px-3 py-1.5 rounded-xl font-bold text-sm bg-rose-100 border border-rose-300 hover:bg-rose-200 text-rose-800">
+              🗑️ 全部清除
+            </button>
+          </div>
+        </div>
+
+        <!-- 手寫白板畫布 -->
+        <div id="writeCanvasContainer" class="flex-1 relative w-full h-full grid-paper canvas-no-scroll">
+          <div class="absolute top-2.5 left-3.5 text-slate-400 font-bold text-sm pointer-events-none">
+            ✍️ 請在下方方格紙寫出橫式與直式計算過程：
+          </div>
+          <canvas id="writeCanvas" class="w-full h-full block canvas-no-scroll"></canvas>
+        </div>
+      </div>
+
+      <!-- 右側：答案輸入與全班核對區 -->
+      <div class="w-full lg:w-80 xl:w-96 bg-white rounded-3xl border-4 border-emerald-200 shadow-md p-4 flex flex-col justify-between gap-3 shrink-0 overflow-y-auto thin-scroll">
+        <div class="space-y-4">
+          <!-- 圖形縮圖預覽 -->
+          <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-2.5 flex flex-col items-center">
+            <span class="text-xs font-black text-slate-400 mb-1">題目圖形參考</span>
+            <canvas id="miniPreviewCanvas" class="w-full h-32 rounded-xl bg-white border border-slate-100"></canvas>
+          </div>
+
+          <!-- 答案輸入區 -->
+          <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 space-y-3">
+            <label for="answerInput" class="block font-black text-emerald-950 text-lg">
+              🎯 請輸入算出的面積答案：
+            </label>
+            <div class="flex items-center gap-2">
+              <input type="number" step="any" id="answerInput" placeholder="輸入數字" class="w-full text-2xl font-black text-center py-2.5 px-3 rounded-xl border-2 border-emerald-400 focus:outline-none focus:ring-4 focus:ring-emerald-200 bg-white text-slate-800" />
+              <span class="font-black text-xl text-emerald-900 shrink-0">cm²</span>
+            </div>
+
+            <!-- 快速大屏數字鍵盤（方便觸控輸入） -->
+            <div class="grid grid-cols-4 gap-1.5 pt-1">
+              <button onclick="appendDigit('7')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">7</button>
+              <button onclick="appendDigit('8')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">8</button>
+              <button onclick="appendDigit('9')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">9</button>
+              <button onclick="backspaceDigit()" class="py-2 bg-rose-100 hover:bg-rose-200 active:scale-95 rounded-xl font-black text-base text-rose-800 border border-rose-200">⌫</button>
+              <button onclick="appendDigit('4')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">4</button>
+              <button onclick="appendDigit('5')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">5</button>
+              <button onclick="appendDigit('6')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">6</button>
+              <button onclick="clearDigit()" class="py-2 bg-slate-200 hover:bg-slate-300 active:scale-95 rounded-xl font-bold text-sm text-slate-700">清空</button>
+              <button onclick="appendDigit('1')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">1</button>
+              <button onclick="appendDigit('2')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">2</button>
+              <button onclick="appendDigit('3')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">3</button>
+              <button onclick="appendDigit('.')" class="py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">.</button>
+              <button onclick="appendDigit('0')" class="col-span-2 py-2 bg-white hover:bg-emerald-100 active:scale-95 rounded-xl font-black text-lg border border-emerald-200 shadow-sm">0</button>
+              <button onclick="checkCalculationAnswer()" class="col-span-2 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-xl font-black text-lg text-white shadow">檢查答案</button>
+            </div>
+          </div>
+
+          <!-- 答案核對回饋 -->
+          <div id="calcFeedback" class="hidden p-3.5 rounded-2xl font-black text-center text-base md:text-lg border-2 animate-pop"></div>
+
+          <!-- 標準算式與逐步詳解按鈕及面板 -->
+          <div>
+            <button onclick="toggleSolutionBox()" class="w-full py-2.5 px-4 rounded-2xl font-black text-base bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border-2 border-indigo-300 transition flex items-center justify-center gap-2">
+              <span>📖</span><span>顯示標準算式與逐步詳解</span>
+            </button>
+            <div id="solutionBox" class="hidden mt-2.5 bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3.5 space-y-1.5 text-indigo-950 font-bold text-base animate-pop">
+            </div>
+          </div>
+        </div>
+
+        <!-- 下一題按鈕 -->
+        <button onclick="nextQuestion()" class="w-full py-3.5 px-4 rounded-2xl font-black text-lg bg-amber-500 hover:bg-amber-600 active:scale-95 text-white shadow-md transition flex items-center justify-center gap-2">
+          <span>挑戰下一題</span><span>➡️</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== 1. 課程題庫資料結構 ====================
+    // 座標採用相對畫布寬高的標準化座標 (0.0 ~ 1.0)，自適應任何大屏解析度
+    const TOPICS_DATA = {
+      parallelogram: {
+        name: '平行四邊形',
+        formulaTokens: ['底', '×', '高'],
+        poolTokens: ['底', '高', '上底', '下底', '＋', '×', '÷ 2'],
+        formulaText: '底 × 高',
+        derivationText: '把平行四邊形沿著「高」剪開，將左邊的三角形平移拼到右邊，就會變成一個「長方形」！長方形的長就是「底」，寬就是「高」，所以面積 ＝ 底 × 高。',
+        questions: [
+          {
+            id: 'p1',
+            label: '第1題（基礎水平底）',
+            title: '平行四邊形：請畫出紅色「底」上的「高」',
+            hint: '從上方任一頂點（或上邊），向橘紅色的「底」畫一條垂直線段（90°）。',
+            // 四個頂點順時針: 左上, 右上, 右下, 左下
+            vertices: [{x: 0.32, y: 0.28}, {x: 0.76, y: 0.28}, {x: 0.64, y: 0.72}, {x: 0.20, y: 0.72}],
+            // 指定底邊為 vertices[2] -> vertices[3] (下底邊)
+            baseEdge: [2, 3],
+            // 合法的起點（上邊線段 vertices[0] -> vertices[1] 上任意點，或頂點）
+            validTopSegment: [{x: 0.32, y: 0.28}, {x: 0.76, y: 0.28}],
+            // 示範標準高（從左上頂點垂直往下）
+            demoHeight: { from: {x: 0.32, y: 0.28}, to: {x: 0.32, y: 0.72} },
+            needsExtension: false,
+            dims: { base: 14, height: 9 },
+            unitText: '底 ＝ 14 cm，高 ＝ 9 cm',
+            answer: 126,
+            steps: [
+              '1. 確認公式：平行四邊形面積 ＝ 底 × 高',
+              '2. 代入數字：14 × 9 ＝ 126',
+              '3. 寫出答案：126 cm²'
+            ]
+          },
+          {
+            id: 'p2',
+            label: '第2題（斜向底邊）',
+            title: '旋轉的平行四邊形：注意紅色的「底」在斜邊喔！',
+            hint: '先用「虛擬三角板」的一股貼齊斜斜的橘紅色底邊，再從對面頂點畫出垂直線！',
+            vertices: [{x: 0.35, y: 0.20}, {x: 0.72, y: 0.38}, {x: 0.60, y: 0.80}, {x: 0.23, y: 0.62}],
+            // 指定底邊為右斜邊 vertices[1] -> vertices[2]
+            baseEdge: [1, 2],
+            validTopSegment: [{x: 0.35, y: 0.20}, {x: 0.23, y: 0.62}],
+            // 計算從 vertices[0](0.35,0.20) 投影到 line(0.72,0.38 -> 0.60,0.80) 的垂足
+            demoHeight: null, // 初始化時動態精算垂足
+            needsExtension: false,
+            dims: { base: 10, height: 12 },
+            unitText: '底 ＝ 10 cm，高 ＝ 12 cm',
+            answer: 120,
+            steps: [
+              '1. 確認公式：平行四邊形面積 ＝ 底 × 高',
+              '2. 找出對應的底和高：底是 10 cm，垂直的高是 12 cm',
+              '3. 計算：10 × 12 ＝ 120 cm²'
+            ]
+          },
+          {
+            id: 'p3',
+            label: '第3題（高落在延長線）',
+            title: '進階題：非常傾斜的平行四邊形，高會落在底邊外側！',
+            hint: '先點擊「顯示底邊延長線」，再從上方頂點向延長線畫出垂直的高。',
+            vertices: [{x: 0.56, y: 0.25}, {x: 0.86, y: 0.25}, {x: 0.52, y: 0.72}, {x: 0.22, y: 0.72}],
+            baseEdge: [2, 3],
+            validTopSegment: [{x: 0.56, y: 0.25}, {x: 0.86, y: 0.25}],
+            demoHeight: { from: {x: 0.56, y: 0.25}, to: {x: 0.56, y: 0.72} },
+            needsExtension: true,
+            dims: { base: 8, height: 11 },
+            unitText: '底 ＝ 8 cm，高 ＝ 11 cm',
+            answer: 88,
+            steps: [
+              '1. 確認公式：平行四邊形面積 ＝ 底 × 高',
+              '2. 底邊長 8 cm（不含虛線延長部分），高是 11 cm',
+              '3. 計算：8 × 11 ＝ 88 cm²'
+            ]
+          }
+        ]
+      },
+      triangle: {
+        name: '三角形',
+        formulaTokens: ['底', '×', '高', '÷ 2'],
+        poolTokens: ['底', '高', '上底', '下底', '＋', '×', '÷ 2'],
+        formulaText: '底 × 高 ÷ 2',
+        derivationText: '拿兩個「一模一樣（全等）」的三角形，旋轉拼在一起，就會變成一個「平行四邊形」！因為一個三角形只占平行四邊形的一半，所以要「÷ 2」。',
+        questions: [
+          {
+            id: 't1',
+            label: '第1題（銳角三角形）',
+            title: '銳角三角形：從頂點向橘紅色「底」畫出「高」',
+            hint: '找到橘紅色底邊對面的「頂點」，垂直向下畫到橘紅色底邊。',
+            vertices: [{x: 0.48, y: 0.22}, {x: 0.75, y: 0.75}, {x: 0.24, y: 0.75}],
+            baseEdge: [1, 2],
+            validVertices: [{x: 0.48, y: 0.22}],
+            demoHeight: { from: {x: 0.48, y: 0.22}, to: {x: 0.48, y: 0.75} },
+            needsExtension: false,
+            dims: { base: 16, height: 10 },
+            unitText: '底 ＝ 16 cm，高 ＝ 10 cm',
+            answer: 80,
+            steps: [
+              '1. 確認公式：三角形面積 ＝ 底 × 高 ÷ 2',
+              '2. 代入數字：16 × 10 ÷ 2',
+              '3. 計算：160 ÷ 2 ＝ 80 cm²（記得要除以 2 喔！）'
+            ]
+          },
+          {
+            id: 't2',
+            label: '第2題（轉向三角形）',
+            title: '旋轉的三角形：指定右側為「底」，找出對面頂點畫高',
+            hint: '先找橘紅色底邊「沒有碰到」的那個頂點（在左邊），再向底邊畫垂直線！',
+            vertices: [{x: 0.25, y: 0.48}, {x: 0.72, y: 0.22}, {x: 0.72, y: 0.78}],
+            baseEdge: [1, 2],
+            validVertices: [{x: 0.25, y: 0.48}],
+            demoHeight: { from: {x: 0.25, y: 0.48}, to: {x: 0.72, y: 0.48} },
+            needsExtension: false,
+            dims: { base: 14, height: 11 },
+            unitText: '底 ＝ 14 cm，高 ＝ 11 cm',
+            answer: 77,
+            steps: [
+              '1. 確認公式：三角形面積 ＝ 底 × 高 ÷ 2',
+              '2. 代入數字：14 × 11 ÷ 2',
+              '3. 先算 14 ÷ 2 ＝ 7，再算 7 × 11 ＝ 77 cm²'
+            ]
+          },
+          {
+            id: 't3',
+            label: '第3題（鈍角三角形）',
+            title: '鈍角三角形：高會落在底邊的「延長線」上！',
+            hint: '從最左邊的頂點，無法直接垂直畫到橘紅色底邊，請開啟「底邊延長線」再畫高！',
+            vertices: [{x: 0.22, y: 0.26}, {x: 0.78, y: 0.74}, {x: 0.45, y: 0.74}],
+            baseEdge: [1, 2],
+            validVertices: [{x: 0.22, y: 0.26}],
+            demoHeight: { from: {x: 0.22, y: 0.26}, to: {x: 0.22, y: 0.74} },
+            needsExtension: true,
+            dims: { base: 12, height: 9 },
+            unitText: '底 ＝ 12 cm，高 ＝ 9 cm',
+            answer: 54,
+            steps: [
+              '1. 確認公式：三角形面積 ＝ 底 × 高 ÷ 2',
+              '2. 注意：底是實線的 12 cm，高是外側垂直線 9 cm',
+              '3. 計算：12 × 9 ÷ 2 ＝ 54 cm²'
+            ]
+          }
+        ]
+      },
+      trapezoid: {
+        name: '梯形',
+        formulaTokens: ['(', '上底', '＋', '下底', ')', '×', '高', '÷ 2'],
+        poolTokens: ['(', ')', '上底', '下底', '底', '高', '＋', '×', '÷ 2'],
+        formulaText: '(上底 ＋ 下底) × 高 ÷ 2',
+        derivationText: '把兩個「一模一樣」的梯形倒過來拼在一起，會變成一個大平行四邊形！大平行四邊形的底就是「上底 ＋ 下底」，最後再「÷ 2」就是一個梯形的面積。',
+        questions: [
+          {
+            id: 'z1',
+            label: '第1題（一般梯形）',
+            title: '梯形：在平行的「上底」與「下底」之間畫出「高」',
+            hint: '梯形中互相平行的兩條邊就是上底與下底，在它們之間畫一條垂直線段就是「高」！',
+            vertices: [{x: 0.36, y: 0.26}, {x: 0.62, y: 0.26}, {x: 0.76, y: 0.74}, {x: 0.24, y: 0.74}],
+            baseEdge: [2, 3],
+            topEdge: [0, 1],
+            validTopSegment: [{x: 0.36, y: 0.26}, {x: 0.62, y: 0.26}],
+            demoHeight: { from: {x: 0.36, y: 0.26}, to: {x: 0.36, y: 0.74} },
+            needsExtension: false,
+            dims: { topBase: 8, bottomBase: 14, height: 10 },
+            unitText: '上底 ＝ 8 cm，下底 ＝ 14 cm，高 ＝ 10 cm',
+            answer: 110,
+            steps: [
+              '1. 確認公式：梯形面積 ＝ (上底 ＋ 下底) × 高 ÷ 2',
+              '2. 先算括號：(8 ＋ 14) × 10 ÷ 2 ＝ 22 × 10 ÷ 2',
+              '3. 計算：220 ÷ 2 ＝ 110 cm²'
+            ]
+          },
+          {
+            id: 'z2',
+            label: '第2題（橫放梯形）',
+            title: '站立的梯形：平行的兩邊在左右兩側，高是水平線！',
+            hint: '先找互相平行的兩條橘紅色邊（左右兩邊），在它們之間畫一條垂直線！',
+            vertices: [{x: 0.28, y: 0.34}, {x: 0.72, y: 0.20}, {x: 0.72, y: 0.80}, {x: 0.28, y: 0.64}],
+            baseEdge: [1, 2],
+            topEdge: [3, 0],
+            validTopSegment: [{x: 0.28, y: 0.34}, {x: 0.28, y: 0.64}],
+            demoHeight: { from: {x: 0.28, y: 0.34}, to: {x: 0.72, y: 0.34} },
+            needsExtension: false,
+            dims: { topBase: 7, bottomBase: 13, height: 9 },
+            unitText: '上底 ＝ 7 cm，下底 ＝ 13 cm，高 ＝ 9 cm',
+            answer: 90,
+            steps: [
+              '1. 確認公式：梯形面積 ＝ (上底 ＋ 下底) × 高 ÷ 2',
+              '2. 代入數字：(7 ＋ 13) × 9 ÷ 2 ＝ 20 × 9 ÷ 2',
+              '3. 計算：180 ÷ 2 ＝ 90 cm²'
+            ]
+          }
+        ]
+      },
+      challenge: {
+        name: '綜合挑戰',
+        formulaTokens: ['底', '×', '高', '÷ 2'],
+        poolTokens: ['(', ')', '上底', '下底', '底', '高', '＋', '×', '÷ 2'],
+        formulaText: '依圖形判斷公式',
+        derivationText: '綜合挑戰關卡！先觀察圖形是「平行四邊形」、「三角形」還是「梯形」，畫出正確的高，再選出對應的面積公式！',
+        questions: [
+          {
+            id: 'c1',
+            shapeOverride: 'triangle',
+            label: '挑戰1（鈍角三角形高在外）',
+            title: '綜合挑戰 1：鈍角三角形的斜邊當作「底」',
+            hint: '注意橘紅色的底邊在右下方，請從左上角頂點向底邊延長線畫垂直線！',
+            vertices: [{x: 0.26, y: 0.24}, {x: 0.74, y: 0.50}, {x: 0.52, y: 0.72}],
+            baseEdge: [1, 2],
+            validVertices: [{x: 0.26, y: 0.24}],
+            demoHeight: null,
+            needsExtension: true,
+            dims: { base: 10, height: 14 },
+            unitText: '三角形：底 ＝ 10 cm，高 ＝ 14 cm',
+            answer: 70,
+            steps: [
+              '1. 這是三角形，公式 ＝ 底 × 高 ÷ 2',
+              '2. 代入數字：10 × 14 ÷ 2',
+              '3. 計算：140 ÷ 2 ＝ 70 cm²'
+            ]
+          },
+          {
+            id: 'c2',
+            shapeOverride: 'trapezoid',
+            label: '挑戰2（斜向梯形高在外側）',
+            title: '綜合挑戰 2：大傾斜梯形，從上底頂點向延長線畫高',
+            hint: '橘紅色是平行的上底與下底，從上方頂點向下底的延長線畫垂直線！',
+            vertices: [{x: 0.55, y: 0.26}, {x: 0.82, y: 0.26}, {x: 0.56, y: 0.74}, {x: 0.22, y: 0.74}],
+            baseEdge: [2, 3],
+            topEdge: [0, 1],
+            validTopSegment: [{x: 0.55, y: 0.26}, {x: 0.82, y: 0.26}],
+            demoHeight: { from: {x: 0.82, y: 0.26}, to: {x: 0.82, y: 0.74} },
+            needsExtension: true,
+            dims: { topBase: 6, bottomBase: 10, height: 12 },
+            unitText: '梯形：上底 ＝ 6 cm，下底 ＝ 10 cm，高 ＝ 12 cm',
+            answer: 96,
+            steps: [
+              '1. 這是梯形，公式 ＝ (上底 ＋ 下底) × 高 ÷ 2',
+              '2. 代入數字：(6 ＋ 10) × 12 ÷ 2 ＝ 16 × 12 ÷ 2',
+              '3. 計算：192 ÷ 2 ＝ 96 cm²'
+            ]
+          },
+          {
+            id: 'c3',
+            shapeOverride: 'parallelogram',
+            label: '挑戰3（高在圖形外側）',
+            title: '綜合挑戰 3：平行四邊形高在延長線上',
+            hint: '從上方頂點向下方橘紅色底邊的延長線畫出垂直線！',
+            vertices: [{x: 0.58, y: 0.24}, {x: 0.85, y: 0.24}, {x: 0.48, y: 0.74}, {x: 0.21, y: 0.74}],
+            baseEdge: [2, 3],
+            validTopSegment: [{x: 0.58, y: 0.24}, {x: 0.85, y: 0.24}],
+            demoHeight: { from: {x: 0.58, y: 0.24}, to: {x: 0.58, y: 0.74} },
+            needsExtension: true,
+            dims: { base: 9, height: 13 },
+            unitText: '平行四邊形：底 ＝ 9 cm，高 ＝ 13 cm',
+            answer: 117,
+            steps: [
+              '1. 這是平行四邊形，公式 ＝ 底 × 高',
+              '2. 代入數字：9 × 13 ＝ 117',
+              '3. 答案：117 cm²'
+            ]
+          }
+        ]
+      }
+    };
+
+    // ==================== 2. 全局狀態管理 ====================
+    let state = {
+      topic: 'parallelogram',
+      qIndex: 0,
+      customRandomQuestion: null, // 若點擊隨機出題則存於此
+      stage: 1, // 1, 2, 3
+      stage1Solved: false,
+      stage2Solved: false,
+      stage3Solved: false,
+      teacherMode: false,
+
+      // 第一關畫布狀態
+      showExtLine: false,
+      isDrawingLine: false,
+      currentLine: null, // {from: {x, y}, to: {x, y}} (畫布像素座標)
+      snappedHeightLine: null, // 畫對後的標準線段 (標準化座標)
+      demoAnimProgress: 0,
+      isDemoAnimating: false,
+
+      // 虛擬三角板狀態
+      setSquare: {
+        visible: false,
+        x: 320,
+        y: 260,
+        angle: 0, // 弧度
+        size: 170,
+        dragging: false,
+        dragOffsetX: 0,
+        dragOffsetY: 0
+      },
+
+      // 第二關公式狀態
+      formulaMode: 'blocks', // 'blocks' | 'flip' | 'blind'
+      selectedBlocks: [],
+      derivationAnimStep: 0,
+
+      // 第三關手寫白板狀態
+      penTool: 'black', // 'black' | 'red' | 'highlighter' | 'eraser'
+      strokes: [], // Array of { tool, points: [{x, y}] }
+      isWriting: false
+    };
+
+    // 取得當前題目物件
+    function getCurrentQuestion() {
+      if (state.customRandomQuestion) return state.customRandomQuestion;
+      return TOPICS_DATA[state.topic].questions[state.qIndex];
+    }
+
+    // 取得當前題目實際圖形類型（解決綜合挑戰包含多種圖形）
+    function getEffectiveShapeType() {
+      const q = getCurrentQuestion();
+      return q.shapeOverride || state.topic;
+    }
+
+    // ==================== 3. 幾何數學輔助函式 ====================
+    // 點 P 到線段 AB 所在「無限直線」的投影垂足
+    function projectPointToLine(P, A, B) {
+      const dx = B.x - A.x;
+      const dy = B.y - A.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return { x: A.x, y: A.y, t: 0 };
+      const t = ((P.x - A.x) * dx + (P.y - A.y) * dy) / lenSq;
+      return {
+        x: A.x + t * dx,
+        y: A.y + t * dy,
+        t: t // t 在 [0,1] 表示垂足落在線段內，否則在延長線上
+      };
+    }
+
+    // 兩點距離
+    function dist(P1, P2) {
+      return Math.hypot(P1.x - P2.x, P1.y - P2.y);
+    }
+
+    // 點 P 到線段 AB 的最短距離
+    function distToSegment(P, A, B) {
+      const proj = projectPointToLine(P, A, B);
+      const clampedT = Math.max(0, Math.min(1, proj.t));
+      const closest = {
+        x: A.x + clampedT * (B.x - A.x),
+        y: A.y + clampedT * (B.y - A.y)
+      };
+      return dist(P, closest);
+    }
+
+    // 預先計算題庫中未手動指定 demoHeight 的垂足
+    Object.values(TOPICS_DATA).forEach(topic => {
+      topic.questions.forEach(q => {
+        if (!q.demoHeight) {
+          const A = q.vertices[q.baseEdge[0]];
+          const B = q.vertices[q.baseEdge[1]];
+          const topP = q.validVertices ? q.validVertices[0] : q.validTopSegment[0];
+          const foot = projectPointToLine(topP, A, B);
+          q.demoHeight = { from: { ...topP }, to: { x: foot.x, y: foot.y } };
+        }
+      });
+    });
+
+    // ==================== 4. 介面導航與關卡切換 ====================
+    function initNavigation() {
+      // 主題按鈕事件
+      document.querySelectorAll('.topic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.topic = btn.dataset.topic;
+          state.qIndex = 0;
+          state.customRandomQuestion = null;
+          updateTopicButtonsUI();
+          loadQuestion();
+        });
+      });
+
+      // 教師模式開關
+      document.getElementById('teacherModeToggle').addEventListener('change', (e) => {
+        state.teacherMode = e.target.checked;
+        updateStageTabsUI();
+        if (state.teacherMode) {
+          showGeoFeedback('👩‍🏫 教師模式已開啟：可直接切換任意關卡或演示解答！', 'info');
+        } else {
+          hideGeoFeedback();
+        }
+      });
+
+      // 隨機出題按鈕
+      document.getElementById('randomQuestionBtn').addEventListener('click', generateRandomQuestion);
+    }
+
+    function updateTopicButtonsUI() {
+      document.querySelectorAll('.topic-btn').forEach(btn => {
+        if (btn.dataset.topic === state.topic) {
+          btn.className = 'topic-btn px-3.5 py-2 rounded-xl font-bold text-base md:text-lg transition-all shadow-sm bg-amber-500 text-white ring-2 ring-amber-300';
+        } else {
+          btn.className = 'topic-btn px-3.5 py-2 rounded-xl font-bold text-base md:text-lg transition-all bg-slate-100 text-slate-700 hover:bg-amber-100';
+        }
+      });
+    }
+
+    function renderQuestionButtons() {
+      const container = document.getElementById('questionButtons');
+      container.innerHTML = '';
+      const list = TOPICS_DATA[state.topic].questions;
+      list.forEach((q, idx) => {
+        const isActive = !state.customRandomQuestion && state.qIndex === idx;
+        const btn = document.createElement('button');
+        btn.textContent = q.label;
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-xl font-black text-sm bg-amber-600 text-white shadow-sm'
+          : 'px-3 py-1.5 rounded-xl font-bold text-sm bg-white text-amber-900 border border-amber-300 hover:bg-amber-50';
+        btn.onclick = () => {
+          state.customRandomQuestion = null;
+          state.qIndex = idx;
+          loadQuestion();
+        };
+        container.appendChild(btn);
+      });
+
+      if (state.customRandomQuestion) {
+        const badge = document.createElement('span');
+        badge.textContent = '🎲 隨機新題目';
+        badge.className = 'px-3 py-1.5 rounded-xl font-black text-sm bg-emerald-600 text-white shadow-sm';
+        container.appendChild(badge);
+      }
+    }
+
+    // 隨機產生課堂練習題（改變底與高數值與圖形微調）
+    function generateRandomQuestion() {
+      const baseList = TOPICS_DATA[state.topic].questions;
+      const template = JSON.parse(JSON.stringify(baseList[Math.floor(Math.random() * baseList.length)]));
+      const randEven = (min, max) => Math.floor(Math.random() * ((max - min) / 2 + 1)) * 2 + min;
+      const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+      const shapeType = template.shapeOverride || state.topic;
+      if (shapeType === 'parallelogram') {
+        const b = randInt(7, 18);
+        const h = randInt(6, 15);
+        template.dims = { base: b, height: h };
+        template.unitText = `平行四邊形：底 ＝ ${b} cm，高 ＝ ${h} cm`;
+        template.answer = b * h;
+        template.steps = [
+          `1. 確認公式：平行四邊形面積 ＝ 底 × 高`,
+          `2. 代入數字：${b} × ${h} ＝ ${b * h}`,
+          `3. 答案：${b * h} cm²`
+        ];
+      } else if (shapeType === 'triangle') {
+        const b = randEven(8, 20);
+        const h = randInt(5, 15);
+        template.dims = { base: b, height: h };
+        template.unitText = `三角形：底 ＝ ${b} cm，高 ＝ ${h} cm`;
+        template.answer = (b * h) / 2;
+        template.steps = [
+          `1. 確認公式：三角形面積 ＝ 底 × 高 ÷ 2`,
+          `2. 代入數字：${b} × ${h} ÷ 2`,
+          `3. 計算：${b * h} ÷ 2 ＝ ${(b * h) / 2} cm²`
+        ];
+      } else if (shapeType === 'trapezoid') {
+        const topB = randInt(5, 12);
+        const botB = topB + randEven(4, 10);
+        const h = randInt(6, 14);
+        template.dims = { topBase: topB, bottomBase: botB, height: h };
+        template.unitText = `梯形：上底 ＝ ${topB} cm，下底 ＝ ${botB} cm，高 ＝ ${h} cm`;
+        template.answer = ((topB + botB) * h) / 2;
+        template.steps = [
+          `1. 確認公式：梯形面積 ＝ (上底 ＋ 下底) × 高 ÷ 2`,
+          `2. 代入數字：(${topB} ＋ ${botB}) × ${h} ÷ 2 ＝ ${topB + botB} × ${h} ÷ 2`,
+          `3. 計算：${((topB + botB) * h) / 2} cm²`
+        ];
+      }
+      template.title = '【隨機出題】' + template.title.replace(/^.*?：/, '');
+      state.customRandomQuestion = template;
+      loadQuestion();
+      showGeoFeedback('🎲 已為全班產生全新數字題目！請先動手畫出「高」。', 'info');
+    }
+
+    function loadQuestion() {
+      const q = getCurrentQuestion();
+      state.stage = 1;
+      state.stage1Solved = false;
+      state.stage2Solved = false;
+      state.stage3Solved = false;
+      state.showExtLine = false;
+      state.currentLine = null;
+      state.snappedHeightLine = null;
+      state.isDemoAnimating = false;
+      state.selectedBlocks = [];
+      state.strokes = [];
+
+      renderQuestionButtons();
+      updateStageTabsUI();
+
+      // 更新第一關 UI
+      document.getElementById('qBadge').textContent = state.customRandomQuestion ? '隨機題' : `第 ${state.qIndex + 1} 題`;
+      document.getElementById('qTitle').textContent = q.title;
+      document.getElementById('qHintText').textContent = q.hint;
+      document.getElementById('extLineStatusBadge').textContent = state.showExtLine ? '已開啟' : '提示';
+      document.getElementById('unlockedDimCard').classList.add('hidden');
+      hideGeoFeedback();
+
+      const go2 = document.getElementById('goStage2Btn');
+      go2.disabled = true;
+      go2.className = 'w-full py-3.5 px-4 rounded-2xl font-black text-lg md:text-xl shadow-md transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed';
+      go2.innerHTML = '<span>🔒 完成畫高解鎖下一關</span>';
+
+      // 重設虛擬三角板位置
+      const geoCanvas = document.getElementById('geoCanvas');
+      state.setSquare.x = geoCanvas.width * 0.25 || 200;
+      state.setSquare.y = geoCanvas.height * 0.45 || 220;
+      state.setSquare.angle = 0;
+
+      // 更新第二關 UI
+      setupStage2();
+
+      // 更新第三關 UI
+      setupStage3();
+
+      switchStage(1);
+      resizeAllCanvases();
+    }
+
+    function switchStage(targetStage) {
+      if (!state.teacherMode) {
+        if (targetStage === 2 && !state.stage1Solved) return;
+        if (targetStage === 3 && !state.stage2Solved) return;
+      }
+      state.stage = targetStage;
+
+      document.getElementById('stage1View').classList.toggle('hidden', targetStage !== 1);
+      document.getElementById('stage2View').classList.toggle('hidden', targetStage !== 2);
+      document.getElementById('stage3View').classList.toggle('hidden', targetStage !== 3);
+
+      updateStageTabsUI();
+      setTimeout(() => {
+        resizeAllCanvases();
+        if (targetStage === 3) drawMiniPreview();
+      }, 30);
+    }
+
+    function updateStageTabsUI() {
+      const can2 = state.stage1Solved || state.teacherMode;
+      const can3 = state.stage2Solved || state.teacherMode;
+
+      const t1 = document.getElementById('stepTab1');
+      const t2 = document.getElementById('stepTab2');
+      const t3 = document.getElementById('stepTab3');
+
+      t1.className = `stage-tab px-4 py-1.5 rounded-full font-black text-sm md:text-base flex items-center gap-1.5 transition shadow-sm ${
+        state.stage === 1 ? 'bg-orange-500 text-white ring-2 ring-orange-300' : 'bg-white text-orange-700 border border-orange-300'
+      }`;
+
+      t2.className = `stage-tab px-4 py-1.5 rounded-full font-black text-sm md:text-base flex items-center gap-1.5 transition ${
+        !can2 ? 'bg-white/70 text-slate-400 cursor-not-allowed' :
+        state.stage === 2 ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300' : 'bg-white text-emerald-700 border border-emerald-300 cursor-pointer'
+      }`;
+
+      t3.className = `stage-tab px-4 py-1.5 rounded-full font-black text-sm md:text-base flex items-center gap-1.5 transition ${
+        !can3 ? 'bg-white/70 text-slate-400 cursor-not-allowed' :
+        state.stage === 3 ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-300' : 'bg-white text-indigo-700 border border-indigo-300 cursor-pointer'
+      }`;
+
+      document.getElementById('step1Check').classList.toggle('hidden', !state.stage1Solved);
+      document.getElementById('step2Check').classList.toggle('hidden', !state.stage2Solved);
+      document.getElementById('step3Check').classList.toggle('hidden', !state.stage3Solved);
+    }
+
+    function nextQuestion() {
+      state.customRandomQuestion = null;
+      const list = TOPICS_DATA[state.topic].questions;
+      if (state.qIndex + 1 < list.length) {
+        state.qIndex++;
+      } else {
+        // 切換到下一個主題
+        const keys = Object.keys(TOPICS_DATA);
+        const nextTopicIdx = (keys.indexOf(state.topic) + 1) % keys.length;
+        state.topic = keys[nextTopicIdx];
+        state.qIndex = 0;
+        updateTopicButtonsUI();
+      }
+      loadQuestion();
+    }
+
+    // ==================== 5. 第一關：幾何畫布與虛擬三角板互動 ====================
+    const geoCanvas = document.getElementById('geoCanvas');
+    const geoCtx = geoCanvas.getContext('2d');
+
+    function toPx(normPt) {
+      return { x: normPt.x * geoCanvas.width, y: normPt.y * geoCanvas.height };
+    }
+    function toNorm(pxPt) {
+      return { x: pxPt.x / geoCanvas.width, y: pxPt.y / geoCanvas.height };
+    }
+
+    function toggleSetSquare() {
+      state.setSquare.visible = !state.setSquare.visible;
+      document.getElementById('setSquareStatusBadge').textContent = state.setSquare.visible ? '開啟中' : '開啟';
+      document.getElementById('setSquareControls').classList.toggle('hidden', !state.setSquare.visible);
+      drawGeoCanvas();
+    }
+
+    function rotateSetSquare(deg) {
+      state.setSquare.angle += (deg * Math.PI) / 180;
+      drawGeoCanvas();
+    }
+
+    // 一鍵讓三角板的一股貼齊指定的橘紅色底邊
+    function snapSetSquareToBase() {
+      const q = getCurrentQuestion();
+      const A = toPx(q.vertices[q.baseEdge[0]]);
+      const B = toPx(q.vertices[q.baseEdge[1]]);
+      let baseAngle = Math.atan2(B.y - A.y, B.x - A.x);
+      // 讓水平股貼齊底邊，垂直股朝向圖形內部/頂點
+      const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+      const topP = toPx(q.demoHeight.from);
+      // 測試兩個方向 (baseAngle 與 baseAngle + PI)，看哪一個的垂直股(-PI/2)更朝向 topP
+      const perp1 = { x: Math.cos(baseAngle - Math.PI / 2), y: Math.sin(baseAngle - Math.PI / 2) };
+      const toTop = { x: topP.x - mid.x, y: topP.y - mid.y };
+      if (perp1.x * toTop.x + perp1.y * toTop.y < 0) {
+        baseAngle += Math.PI;
+      }
+      state.setSquare.angle = baseAngle;
+      state.setSquare.x = mid.x;
+      state.setSquare.y = mid.y;
+      drawGeoCanvas();
+    }
+
+    function toggleExtensionLine() {
+      state.showExtLine = !state.showExtLine;
+      document.getElementById('extLineStatusBadge').textContent = state.showExtLine ? '已顯示' : '提示';
+      drawGeoCanvas();
+    }
+
+    function resetUserLine() {
+      state.currentLine = null;
+      state.snappedHeightLine = null;
+      state.isDemoAnimating = false;
+      hideGeoFeedback();
+      drawGeoCanvas();
+    }
+
+    function demoCorrectHeight() {
+      const q = getCurrentQuestion();
+      if (q.needsExtension) {
+        state.showExtLine = true;
+        document.getElementById('extLineStatusBadge').textContent = '已顯示';
+      }
+      state.isDemoAnimating = true;
+      state.demoAnimProgress = 0;
+      showGeoFeedback('🎬 示範畫法：從對面頂點向指定「底」（或延長線）畫出垂直線段！', 'info');
+
+      function step() {
+        if (!state.isDemoAnimating) return;
+        state.demoAnimProgress += 0.035;
+        if (state.demoAnimProgress >= 1) {
+          state.demoAnimProgress = 1;
+          state.isDemoAnimating = false;
+          state.snappedHeightLine = { ...q.demoHeight };
+          unlockStage1(true);
+        }
+        drawGeoCanvas();
+        if (state.isDemoAnimating) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    // 判斷點是否落在三角板內（局部座標檢測）
+    function isPointInSetSquare(px, py) {
+      if (!state.setSquare.visible) return false;
+      const sq = state.setSquare;
+      const dx = px - sq.x;
+      const dy = py - sq.y;
+      const cos = Math.cos(-sq.angle);
+      const sin = Math.sin(-sq.angle);
+      // 轉到三角板局部座標：直角頂點在 (0,0)，一股沿 +X (0..size)，一股沿 -Y (0..-size)
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      return lx >= -15 && ly <= 15 && (lx - ly) <= sq.size + 20;
+    }
+
+    // 幾何畫布指標事件 (Pointer Events 同時完美支援大屏手指、觸控筆、滑鼠)
+    geoCanvas.addEventListener('pointerdown', (e) => {
+      const rect = geoCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      geoCanvas.setPointerCapture(e.pointerId);
+
+      // 優先檢查是否按住虛擬三角板進行拖曳
+      if (isPointInSetSquare(x, y)) {
+        state.setSquare.dragging = true;
+        state.setSquare.dragOffsetX = x - state.setSquare.x;
+        state.setSquare.dragOffsetY = y - state.setSquare.y;
+        return;
+      }
+
+      // 開始畫「高」
+      state.isDemoAnimating = false;
+      state.isDrawingLine = true;
+      state.currentLine = { from: { x, y }, to: { x, y } };
+      hideGeoFeedback();
+      drawGeoCanvas();
+    });
+
+    geoCanvas.addEventListener('pointermove', (e) => {
+      const rect = geoCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      if (state.setSquare.dragging) {
+        state.setSquare.x = x - state.setSquare.dragOffsetX;
+        state.setSquare.y = y - state.setSquare.dragOffsetY;
+        drawGeoCanvas();
+        return;
+      }
+
+      if (state.isDrawingLine && state.currentLine) {
+        state.currentLine.to = { x, y };
+        drawGeoCanvas();
+      }
+    });
+
+    geoCanvas.addEventListener('pointerup', (e) => {
+      if (state.setSquare.dragging) {
+        state.setSquare.dragging = false;
+        return;
+      }
+      if (state.isDrawingLine && state.currentLine) {
+        state.isDrawingLine = false;
+        evaluateDrawnHeight();
+      }
+    });
+
+    // 智慧判定學生手畫的「高」
+    function evaluateDrawnHeight() {
+      const line = state.currentLine;
+      if (!line || dist(line.from, line.to) < 25) {
+        state.currentLine = null;
+        drawGeoCanvas();
+        return;
+      }
+
+      const q = getCurrentQuestion();
+      const A = toPx(q.vertices[q.baseEdge[0]]);
+      const B = toPx(q.vertices[q.baseEdge[1]]);
+
+      // 允許學生從「頂點畫到底邊」或從「底邊畫到頂點」
+      let pTop = line.from;
+      let pBot = line.to;
+      const dFromToBase = Math.abs((B.y - A.y) * line.from.x - (B.x - A.x) * line.from.y + B.x * A.y - B.y * A.x) / dist(A, B);
+      const dToToBase = Math.abs((B.y - A.y) * line.to.x - (B.x - A.x) * line.to.y + B.x * A.y - B.y * A.x) / dist(A, B);
+
+      if (dFromToBase < dToToBase) {
+        pTop = line.to;
+        pBot = line.from;
+      }
+
+      // 1. 檢查 pTop 是否在合法的對面頂點或上底線段上 (容許 38px 觸控誤差)
+      const tol = 38;
+      let validTop = false;
+      let snappedTop = null;
+
+      if (q.validVertices) {
+        for (const vNorm of q.validVertices) {
+          const vPx = toPx(vNorm);
+          if (dist(pTop, vPx) <= tol) {
+            validTop = true;
+            snappedTop = vPx;
+            break;
+          }
+        }
+      } else if (q.validTopSegment) {
+        const sA = toPx(q.validTopSegment[0]);
+        const sB = toPx(q.validTopSegment[1]);
+        if (distToSegment(pTop, sA, sB) <= tol) {
+          validTop = true;
+          const projTop = projectPointToLine(pTop, sA, sB);
+          const clampedT = Math.max(0, Math.min(1, projTop.t));
+          snappedTop = {
+            x: sA.x + clampedT * (sB.x - sA.x),
+            y: sA.y + clampedT * (sB.y - sA.y)
+          };
+        }
+      }
+
+      if (!validTop) {
+        showGeoFeedback('❌ 起點位置不對喔！請從指定「底」對面的頂點（或上底）開始畫。', 'error');
+        drawGeoCanvas();
+        return;
+      }
+
+      // 2. 檢查終點 pBot 是否落在指定底邊（或其延長線）附近
+      const projFoot = projectPointToLine(pBot, A, B);
+      const distBotToBaseLine = dist(pBot, projFoot);
+      if (distBotToBaseLine > tol) {
+        showGeoFeedback('❌ 線段要畫到橘紅色的「底」（或底邊延長線）上才算完成喔！', 'error');
+        drawGeoCanvas();
+        return;
+      }
+
+      // 3. 檢查線段與底邊的夾角是否接近 90 度 (容許 ±9 度大屏手畫誤差)
+      const vecBase = { x: B.x - A.x, y: B.y - A.y };
+      const vecDraw = { x: pBot.x - pTop.x, y: pBot.y - pTop.y };
+      const dot = Math.abs(vecBase.x * vecDraw.x + vecBase.y * vecDraw.y);
+      const cosTheta = dot / (Math.hypot(vecBase.x, vecBase.y) * Math.hypot(vecDraw.x, vecDraw.y));
+      const angleFromPerpDeg = Math.asin(Math.min(1, cosTheta)) * (180 / Math.PI);
+
+      if (angleFromPerpDeg > 9.5) {
+        showGeoFeedback(`⚠️ 還差一點點！這條線跟紅色底邊歪了約 ${Math.round(angleFromPerpDeg)}°，高必須互相垂直（90°）喔！可開啟「虛擬三角板」輔助。`, 'warn');
+        drawGeoCanvas();
+        return;
+      }
+
+      // 4. 全部通過！自動吸附為標準垂直線段
+      const exactFoot = projectPointToLine(snappedTop, A, B);
+      if (exactFoot.t < -0.02 || exactFoot.t > 1.02) {
+        state.showExtLine = true;
+        document.getElementById('extLineStatusBadge').textContent = '已顯示';
+      }
+      state.snappedHeightLine = {
+        from: toNorm(snappedTop),
+        to: toNorm(exactFoot)
+      };
+      state.currentLine = null;
+      unlockStage1(false);
+      drawGeoCanvas();
+    }
+
+    function unlockStage1(isFromDemo) {
+      state.stage1Solved = true;
+      const q = getCurrentQuestion();
+      updateStageTabsUI();
+
+      document.getElementById('unlockedDimCard').classList.remove('hidden');
+      document.getElementById('unlockedDimText').textContent = q.unitText;
+
+      const go2 = document.getElementById('goStage2Btn');
+      go2.disabled = false;
+      go2.className = 'w-full py-3.5 px-4 rounded-2xl font-black text-lg md:text-xl shadow-lg transition flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white animate-pop cursor-pointer';
+      go2.innerHTML = '<span>前往第二關：背誦面積公式</span><span>➡️</span>';
+
+      if (!isFromDemo) {
+        showGeoFeedback('🎉 太棒了！你畫出了完全垂直（90°）的「高」，並解鎖了圖形長度！', 'success');
+      }
+    }
+
+    function showGeoFeedback(msg, type) {
+      const box = document.getElementById('geoFeedback');
+      box.textContent = msg;
+      box.classList.remove('hidden', 'bg-emerald-100', 'border-emerald-500', 'text-emerald-900', 'bg-rose-100', 'border-rose-500', 'text-rose-900', 'bg-amber-100', 'border-amber-500', 'text-amber-900', 'bg-sky-100', 'border-sky-500', 'text-sky-900');
+      if (type === 'success') {
+        box.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+      } else if (type === 'error') {
+        box.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+      } else if (type === 'warn') {
+        box.classList.add('bg-amber-100', 'border-amber-500', 'text-amber-900');
+      } else {
+        box.classList.add('bg-sky-100', 'border-sky-500', 'text-sky-900');
+      }
+    }
+
+    function hideGeoFeedback() {
+      document.getElementById('geoFeedback').classList.add('hidden');
+    }
+
+    // 繪製第一關幾何畫布
+    function drawGeoCanvas() {
+      const w = geoCanvas.width;
+      const h = geoCanvas.height;
+      if (!w || !h) return;
+      geoCtx.clearRect(0, 0, w, h);
+
+      const q = getCurrentQuestion();
+      const pts = q.vertices.map(toPx);
+
+      // 1. 填滿圖形半透明底色
+      geoCtx.save();
+      geoCtx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? geoCtx.moveTo(p.x, p.y) : geoCtx.lineTo(p.x, p.y));
+      geoCtx.closePath();
+      geoCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      geoCtx.fill();
+      geoCtx.lineWidth = 4;
+      geoCtx.strokeStyle = '#334155';
+      geoCtx.lineJoin = 'round';
+      geoCtx.stroke();
+      geoCtx.restore();
+
+      // 2. 繪製底邊延長線 (若開啟提示或已解鎖需要延長線的題目)
+      const A = pts[q.baseEdge[0]];
+      const B = pts[q.baseEdge[1]];
+      if (state.showExtLine) {
+        const dirX = B.x - A.x;
+        const dirY = B.y - A.y;
+        const len = Math.hypot(dirX, dirY);
+        const ux = dirX / len;
+        const uy = dirY / len;
+        geoCtx.save();
+        geoCtx.beginPath();
+        geoCtx.setLineDash([10, 8]);
+        geoCtx.moveTo(A.x - ux * 450, A.y - uy * 450);
+        geoCtx.lineTo(B.x + ux * 450, B.y + uy * 450);
+        geoCtx.lineWidth = 3;
+        geoCtx.strokeStyle = '#9333ea';
+        geoCtx.stroke();
+        geoCtx.restore();
+      }
+
+      // 3. 粗亮橘紅色標示指定「底」（梯形同步標示上底與下底）
+      geoCtx.save();
+      geoCtx.beginPath();
+      geoCtx.moveTo(A.x, A.y);
+      geoCtx.lineTo(B.x, B.y);
+      geoCtx.lineWidth = 8;
+      geoCtx.lineCap = 'round';
+      geoCtx.strokeStyle = '#ea580c';
+      geoCtx.stroke();
+
+      // 若是梯形，也用橘紅色標示上底
+      if (q.topEdge) {
+        const T1 = pts[q.topEdge[0]];
+        const T2 = pts[q.topEdge[1]];
+        geoCtx.beginPath();
+        geoCtx.moveTo(T1.x, T1.y);
+        geoCtx.lineTo(T2.x, T2.y);
+        geoCtx.lineWidth = 7;
+        geoCtx.strokeStyle = '#f97316';
+        geoCtx.stroke();
+        drawCanvasLabel(geoCtx, state.stage1Solved ? `上底 ${q.dims.topBase} cm` : '上底', (T1.x + T2.x) / 2, (T1.y + T2.y) / 2 - 22, '#c2410c');
+        drawCanvasLabel(geoCtx, state.stage1Solved ? `下底 ${q.dims.bottomBase} cm` : '下底', (A.x + B.x) / 2, (A.y + B.y) / 2 + 28, '#c2410c');
+      } else {
+        // 計算底邊外側法向量放置「底」標籤
+        const midX = (A.x + B.x) / 2;
+        const midY = (A.y + B.y) / 2;
+        const center = pts.reduce((acc, p) => ({ x: acc.x + p.x / pts.length, y: acc.y + p.y / pts.length }), { x: 0, y: 0 });
+        let nx = -(B.y - A.y);
+        let ny = B.x - A.x;
+        const nLen = Math.hypot(nx, ny);
+        nx /= nLen; ny /= nLen;
+        if (nx * (center.x - midX) + ny * (center.y - midY) > 0) {
+          nx = -nx; ny = -ny;
+        }
+        drawCanvasLabel(geoCtx, state.stage1Solved ? `底 ${q.dims.base} cm` : '底', midX + nx * 28, midY + ny * 28, '#c2410c');
+      }
+      geoCtx.restore();
+
+      // 4. 繪製頂點小圓點提示
+      pts.forEach(p => {
+        geoCtx.beginPath();
+        geoCtx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+        geoCtx.fillStyle = '#1e293b';
+        geoCtx.fill();
+      });
+
+      // 5. 繪製演示動畫中的線段
+      if (state.isDemoAnimating) {
+        const from = toPx(q.demoHeight.from);
+        const to = toPx(q.demoHeight.to);
+        const curX = from.x + (to.x - from.x) * state.demoAnimProgress;
+        const curY = from.y + (to.y - from.y) * state.demoAnimProgress;
+        drawHeightWithRightAngle(geoCtx, from, { x: curX, y: curY }, A, B, state.demoAnimProgress > 0.9, '');
+      }
+
+      // 6. 繪製已完成的標準「高」與直角符號
+      if (state.snappedHeightLine) {
+        const from = toPx(state.snappedHeightLine.from);
+        const to = toPx(state.snappedHeightLine.to);
+        drawHeightWithRightAngle(geoCtx, from, to, A, B, true, `高 ${q.dims.height} cm`);
+      }
+
+      // 7. 繪製學生正在手畫的線段
+      if (state.currentLine) {
+        geoCtx.save();
+        geoCtx.beginPath();
+        geoCtx.moveTo(state.currentLine.from.x, state.currentLine.from.y);
+        geoCtx.lineTo(state.currentLine.to.x, state.currentLine.to.y);
+        geoCtx.lineWidth = 5;
+        geoCtx.lineCap = 'round';
+        geoCtx.strokeStyle = '#0284c7';
+        geoCtx.stroke();
+        geoCtx.restore();
+      }
+
+      // 8. 繪製虛擬直角三角板
+      if (state.setSquare.visible) {
+        drawVirtualSetSquare(geoCtx, state.setSquare);
+      }
+    }
+
+    function drawHeightWithRightAngle(ctx, from, to, baseA, baseB, showSymbol, labelText) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([9, 7]);
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#059669';
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (showSymbol) {
+        // 繪製標準直角符號 ┐
+        const size = 18;
+        const vUp = { x: from.x - to.x, y: from.y - to.y };
+        const lenUp = Math.hypot(vUp.x, vUp.y);
+        if (lenUp > 5) {
+          const uUp = { x: vUp.x / lenUp, y: vUp.y / lenUp };
+          const vBase = { x: baseB.x - baseA.x, y: baseB.y - baseA.y };
+          const lenB = Math.hypot(vBase.x, vBase.y);
+          const uBase = { x: vBase.x / lenB, y: vBase.y / lenB };
+
+          const p1 = { x: to.x + uUp.x * size, y: to.y + uUp.y * size };
+          const p2 = { x: p1.x + uBase.x * size, y: p1.y + uBase.y * size };
+          const p3 = { x: to.x + uBase.x * size, y: to.y + uBase.y * size };
+
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#059669';
+          ctx.stroke();
+        }
+      }
+
+      if (labelText) {
+        drawCanvasLabel(ctx, labelText, (from.x + to.x) / 2 + 48, (from.y + to.y) / 2, '#047857');
+      }
+      ctx.restore();
+    }
+
+    function drawCanvasLabel(ctx, text, x, y, color) {
+      ctx.save();
+      ctx.font = '900 18px "Noto Sans TC", sans-serif';
+      const metrics = ctx.measureText(text);
+      const padX = 10;
+      const boxW = metrics.width + padX * 2;
+      const boxH = 30;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 1);
+      ctx.restore();
+    }
+
+    function drawVirtualSetSquare(ctx, sq) {
+      ctx.save();
+      ctx.translate(sq.x, sq.y);
+      ctx.rotate(sq.angle);
+
+      const s = sq.size;
+      // 外三角形 (直角在 0,0)
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(s, 0);
+      ctx.lineTo(0, -s);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(20, 184, 166, 0.28)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0f766e';
+      ctx.stroke();
+
+      // 內部鏤空三角形
+      ctx.beginPath();
+      ctx.moveTo(24, -24);
+      ctx.lineTo(s * 0.58, -24);
+      ctx.lineTo(24, -s * 0.58);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fill();
+      ctx.stroke();
+
+      // 直角符號標示
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(18, -18);
+      ctx.lineTo(18, 0);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // 拖曳提示文字
+      ctx.fillStyle = '#0f766e';
+      ctx.font = 'bold 13px "Noto Sans TC"';
+      ctx.fillText('拖曳移動', 32, -8);
+      ctx.restore();
+    }
+
+    // ==================== 6. 第二關：公式推導與三模式背誦 ====================
+    function setupStage2() {
+      const shapeType = getEffectiveShapeType();
+      const info = TOPICS_DATA[shapeType];
+
+      document.getElementById('formulaShapeName').textContent = info.name;
+      document.getElementById('derivationText').textContent = info.derivationText;
+      document.getElementById('blockTargetLabel').textContent = `${info.name}面積`;
+      document.getElementById('blindShapePrompt').textContent = `請問「${info.name}」的面積公式是什麼？`;
+      document.getElementById('blindFormulaText').textContent = `面積 ＝ ${info.formulaText}`;
+      document.getElementById('blindAnswerBox').classList.add('hidden');
+      document.getElementById('formulaFeedback').classList.add('hidden');
+
+      state.derivationAnimStep = 0;
+      renderDerivationSVG(shapeType, false);
+
+      const go3 = document.getElementById('goStage3Btn');
+      go3.disabled = true;
+      go3.className = 'mt-4 w-full py-3.5 px-4 rounded-2xl font-black text-lg md:text-xl shadow-md transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed';
+      go3.innerHTML = '<span>🔒 完成公式記憶解鎖手寫計算</span>';
+
+      setFormulaMode('blocks');
+    }
+
+    function renderDerivationSVG(shapeType, animated) {
+      const box = document.getElementById('derivationSvgBox');
+      if (shapeType === 'parallelogram') {
+        box.innerHTML = animated
+          ? `<svg viewBox="0 0 280 130" class="w-full h-full">
+              <rect x="60" y="20" width="160" height="85" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+              <polygon points="180,20 220,20 220,105" fill="#fde047" stroke="#ca8a04" stroke-width="3"/>
+              <text x="140" y="122" text-anchor="middle" font-size="14" font-weight="bold" fill="#0369a1">剪下左側三角形移到右邊 ➔ 變成長方形！</text>
+            </svg>`
+          : `<svg viewBox="0 0 280 130" class="w-full h-full">
+              <polygon points="60,20 220,20 180,105 20,105" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+              <polygon points="60,20 60,105 20,105" fill="#fde047" stroke="#ca8a04" stroke-width="2" stroke-dasharray="4"/>
+              <line x1="60" y1="20" x2="60" y2="105" stroke="#dc2626" stroke-width="3" stroke-dasharray="5"/>
+              <text x="120" y="122" text-anchor="middle" font-size="14" font-weight="bold" fill="#0369a1">沿著紅色「高」剪開</text>
+            </svg>`;
+      } else if (shapeType === 'triangle') {
+        box.innerHTML = animated
+          ? `<svg viewBox="0 0 280 130" class="w-full h-full">
+              <polygon points="90,20 190,100 30,100" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+              <polygon points="90,20 250,20 190,100" fill="#fde047" stroke="#ca8a04" stroke-width="3" stroke-dasharray="5"/>
+              <text x="140" y="122" text-anchor="middle" font-size="14" font-weight="bold" fill="#0369a1">兩個全等三角形拼成平行四邊形（所以要 ÷ 2）</text>
+            </svg>`
+          : `<svg viewBox="0 0 280 130" class="w-full h-full">
+              <polygon points="110,20 210,100 50,100" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+              <line x1="110" y1="20" x2="110" y2="100" stroke="#dc2626" stroke-width="3" stroke-dasharray="5"/>
+              <text x="130" y="122" text-anchor="middle" font-size="14" font-weight="bold" fill="#0369a1">原本的三角形（底 × 高 的一半）</text>
+            </svg>`;
+      } else {
+        box.innerHTML = animated
+          ? `<svg viewBox="0 0 280 130" class="w-full h-full">
+              <polygon points="60,25 120,25 150,100 30,100" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+              <polygon points="120,25 240,25 210,100 150,100" fill="#fde047" stroke="#ca8a04" stroke-width="3" stroke-dasharray="5"/>
+              <text x="140" y="122" text-anchor="middle" font-size="13" font-weight="bold" fill="#0369a1">兩個全等梯形拼成大平行四邊形（底＝上底＋下底）</text>
+            </svg>`
+          : `<svg viewBox="0 0 280 130" class="w-full h-full">
+              <polygon points="90,25 170,25 210,100 50,100" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+              <line x1="90" y1="25" x2="90" y2="100" stroke="#dc2626" stroke-width="3" stroke-dasharray="5"/>
+              <text x="130" y="122" text-anchor="middle" font-size="14" font-weight="bold" fill="#0369a1">原本的梯形（有平行的上底與下底）</text>
+            </svg>`;
+      }
+    }
+
+    function playDerivationAnim() {
+      state.derivationAnimStep = state.derivationAnimStep === 0 ? 1 : 0;
+      renderDerivationSVG(getEffectiveShapeType(), state.derivationAnimStep === 1);
+    }
+
+    function setFormulaMode(mode) {
+      state.formulaMode = mode;
+      document.querySelectorAll('.fmode-btn').forEach(b => {
+        b.className = 'fmode-btn px-3 py-1.5 rounded-xl font-black text-sm md:text-base text-slate-600 hover:bg-white transition';
+      });
+      const activeBtn = mode === 'blocks' ? 'fModeBlocks' : mode === 'flip' ? 'fModeFlip' : 'fModeBlind';
+      document.getElementById(activeBtn).className = 'fmode-btn px-3 py-1.5 rounded-xl font-black text-sm md:text-base bg-amber-500 text-white shadow-sm transition';
+
+      document.getElementById('modeBlocksArea').classList.toggle('hidden', mode !== 'blocks');
+      document.getElementById('modeFlipArea').classList.toggle('hidden', mode !== 'flip');
+      document.getElementById('modeBlindArea').classList.toggle('hidden', mode !== 'blind');
+      document.getElementById('formulaFeedback').classList.add('hidden');
+
+      if (mode === 'blocks') renderFormulaBlocks();
+      if (mode === 'flip') renderFlipCards();
+    }
+
+    // 模式一：積木拼組
+    function renderFormulaBlocks() {
+      const shapeType = getEffectiveShapeType();
+      const info = TOPICS_DATA[shapeType];
+      const slotsEl = document.getElementById('formulaSlots');
+      const poolEl = document.getElementById('formulaPool');
+
+      slotsEl.innerHTML = '';
+      if (state.selectedBlocks.length === 0) {
+        slotsEl.innerHTML = '<span class="text-sky-400 font-bold text-base">（請點選下方積木...）</span>';
+      } else {
+        state.selectedBlocks.forEach((tok, idx) => {
+          const btn = document.createElement('button');
+          btn.textContent = tok;
+          btn.className = 'px-4 py-2 rounded-xl font-black text-lg md:text-xl bg-amber-400 text-slate-900 shadow border-2 border-amber-600 hover:bg-rose-200 transition animate-pop';
+          btn.title = '點擊移除此積木';
+          btn.onclick = () => {
+            state.selectedBlocks.splice(idx, 1);
+            renderFormulaBlocks();
+          };
+          slotsEl.appendChild(btn);
+        });
+      }
+
+      poolEl.innerHTML = '';
+      info.poolTokens.forEach(tok => {
+        const btn = document.createElement('button');
+        btn.textContent = tok;
+        btn.className = 'px-4 py-2.5 rounded-xl font-black text-lg md:text-xl bg-white hover:bg-amber-100 active:scale-95 text-slate-800 border-2 border-slate-300 shadow-sm transition';
+        btn.onclick = () => {
+          state.selectedBlocks.push(tok);
+          renderFormulaBlocks();
+        };
+        poolEl.appendChild(btn);
+      });
+    }
+
+    function clearFormulaSlots() {
+      state.selectedBlocks = [];
+      document.getElementById('formulaFeedback').classList.add('hidden');
+      renderFormulaBlocks();
+    }
+
+    function checkFormulaBlocks() {
+      const shapeType = getEffectiveShapeType();
+      const target = TOPICS_DATA[shapeType].formulaTokens;
+      const user = state.selectedBlocks;
+      const fb = document.getElementById('formulaFeedback');
+      fb.classList.remove('hidden', 'bg-emerald-100', 'border-emerald-500', 'text-emerald-900', 'bg-rose-100', 'border-rose-500', 'text-rose-900');
+
+      const isMatch = user.length === target.length && user.every((v, i) => v === target[i]);
+      if (isMatch) {
+        fb.textContent = `🎉 完全正確！${TOPICS_DATA[shapeType].name}面積 ＝ ${TOPICS_DATA[shapeType].formulaText}`;
+        fb.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+        unlockStage2();
+      } else {
+        let hint = '❌ 順序或積木還不太對喔！';
+        if (shapeType !== 'parallelogram' && !user.includes('÷ 2')) {
+          hint = '❌ 記得兩個全等圖形拼成平行四邊形，最後要「÷ 2」喔！';
+        } else if (shapeType === 'trapezoid' && (!user.includes('(') || !user.includes(')'))) {
+          hint = '❌ 梯形要先算「上底 ＋ 下底」，記得加上括號 ( ) 喔！';
+        }
+        fb.textContent = hint;
+        fb.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+      }
+    }
+
+    // 模式二：蓋牌背誦
+    function renderFlipCards() {
+      const shapeType = getEffectiveShapeType();
+      const tokens = TOPICS_DATA[shapeType].formulaTokens;
+      const container = document.getElementById('flipCardsContainer');
+      container.innerHTML = '';
+
+      tokens.forEach((tok, idx) => {
+        const card = document.createElement('div');
+        card.className = 'w-20 h-24 md:w-24 md:h-28 cursor-pointer perspective-500';
+        card.innerHTML = `
+          <div class="flip-card-inner w-full h-full relative">
+            <div class="flip-front absolute inset-0 bg-indigo-600 text-white rounded-2xl border-4 border-indigo-800 shadow-md flex flex-col items-center justify-center">
+              <span class="text-2xl md:text-3xl font-black">？</span>
+              <span class="text-xs text-indigo-200 font-bold mt-1">第${idx + 1}格</span>
+            </div>
+            <div class="flip-back absolute inset-0 bg-amber-300 text-slate-900 rounded-2xl border-4 border-amber-500 shadow-md flex items-center justify-center">
+              <span class="text-xl md:text-2xl font-black">${tok}</span>
+            </div>
+          </div>
+        `;
+        card.onclick = () => {
+          card.classList.toggle('flipped');
+          // 若全部翻開則自動解鎖第三關
+          const allFlipped = [...container.children].every(c => c.classList.contains('flipped'));
+          if (allFlipped) {
+            unlockStage2();
+          }
+        };
+        container.appendChild(card);
+      });
+    }
+
+    function resetFlipCards() {
+      document.querySelectorAll('#flipCardsContainer > div').forEach(c => c.classList.remove('flipped'));
+    }
+
+    function revealAllFlipCards() {
+      document.querySelectorAll('#flipCardsContainer > div').forEach(c => c.classList.add('flipped'));
+      unlockStage2();
+    }
+
+    // 模式三：全盲背口訣
+    function revealBlindFormula() {
+      document.getElementById('blindAnswerBox').classList.remove('hidden');
+      unlockStage2();
+    }
+
+    function unlockStage2() {
+      state.stage2Solved = true;
+      updateStageTabsUI();
+      const go3 = document.getElementById('goStage3Btn');
+      go3.disabled = false;
+      go3.className = 'mt-4 w-full py-3.5 px-4 rounded-2xl font-black text-lg md:text-xl shadow-lg transition flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white animate-pop cursor-pointer';
+      go3.innerHTML = '<span>前往第三關：大屏手寫計算</span><span>➡️</span>';
+    }
+
+    // ==================== 7. 第三關：手寫白板與答案核對 ====================
+    const writeCanvas = document.getElementById('writeCanvas');
+    const writeCtx = writeCanvas.getContext('2d');
+
+    function setupStage3() {
+      const q = getCurrentQuestion();
+      const shapeType = getEffectiveShapeType();
+      document.getElementById('calcConditionText').textContent = q.unitText;
+      document.getElementById('calcFormulaReminder').textContent = `公式：${TOPICS_DATA[shapeType].formulaText}`;
+      document.getElementById('answerInput').value = '';
+      document.getElementById('calcFeedback').classList.add('hidden');
+      document.getElementById('solutionBox').classList.add('hidden');
+      document.getElementById('solutionBox').innerHTML = q.steps.map(s => `<div>${s}</div>`).join('');
+      setPenTool('black');
+    }
+
+    function setPenTool(tool) {
+      state.penTool = tool;
+      document.querySelectorAll('.pen-btn').forEach(b => {
+        b.classList.remove('ring-4', 'ring-indigo-300');
+      });
+      const map = { black: 'penBlack', red: 'penRed', highlighter: 'penHighlighter', eraser: 'penEraser' };
+      document.getElementById(map[tool]).classList.add('ring-4', 'ring-indigo-300');
+    }
+
+    writeCanvas.addEventListener('pointerdown', (e) => {
+      const rect = writeCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      writeCanvas.setPointerCapture(e.pointerId);
+      state.isWriting = true;
+      state.strokes.push({
+        tool: state.penTool,
+        points: [{ x, y }]
+      });
+      redrawHandwriting();
+    });
+
+    writeCanvas.addEventListener('pointermove', (e) => {
+      if (!state.isWriting) return;
+      const rect = writeCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const curStroke = state.strokes[state.strokes.length - 1];
+      curStroke.points.push({ x, y });
+      redrawHandwriting();
+    });
+
+    writeCanvas.addEventListener('pointerup', () => {
+      state.isWriting = false;
+    });
+
+    function undoHandwriting() {
+      state.strokes.pop();
+      redrawHandwriting();
+    }
+
+    function clearHandwriting() {
+      state.strokes = [];
+      redrawHandwriting();
+    }
+
+    function redrawHandwriting() {
+      writeCtx.clearRect(0, 0, writeCanvas.width, writeCanvas.height);
+      state.strokes.forEach(stroke => {
+        if (stroke.points.length === 0) return;
+        writeCtx.save();
+        writeCtx.lineCap = 'round';
+        writeCtx.lineJoin = 'round';
+
+        if (stroke.tool === 'black') {
+          writeCtx.strokeStyle = '#1e293b';
+          writeCtx.lineWidth = 4;
+        } else if (stroke.tool === 'red') {
+          writeCtx.strokeStyle = '#dc2626';
+          writeCtx.lineWidth = 4;
+        } else if (stroke.tool === 'highlighter') {
+          writeCtx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+          writeCtx.lineWidth = 18;
+        } else if (stroke.tool === 'eraser') {
+          writeCtx.globalCompositeOperation = 'destination-out';
+          writeCtx.lineWidth = 28;
+        }
+
+        writeCtx.beginPath();
+        stroke.points.forEach((pt, idx) => {
+          if (idx === 0) writeCtx.moveTo(pt.x, pt.y);
+          else writeCtx.lineTo(pt.x, pt.y);
+        });
+        // 單點點擊也畫出圓點
+        if (stroke.points.length === 1) {
+          writeCtx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y);
+        }
+        writeCtx.stroke();
+        writeCtx.restore();
+      });
+    }
+
+    // 右側小縮圖繪製
+    function drawMiniPreview() {
+      const mini = document.getElementById('miniPreviewCanvas');
+      const rect = mini.getBoundingClientRect();
+      mini.width = rect.width || 260;
+      mini.height = rect.height || 128;
+      const ctx = mini.getContext('2d');
+      ctx.clearRect(0, 0, mini.width, mini.height);
+
+      const q = getCurrentQuestion();
+      const pts = q.vertices.map(p => ({ x: p.x * mini.width, y: p.y * mini.height }));
+
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#334155';
+      ctx.stroke();
+
+      // 底邊橘紅
+      const A = pts[q.baseEdge[0]];
+      const B = pts[q.baseEdge[1]];
+      ctx.beginPath();
+      ctx.moveTo(A.x, A.y);
+      ctx.lineTo(B.x, B.y);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ea580c';
+      ctx.stroke();
+
+      // 高虛線
+      const hFrom = { x: q.demoHeight.from.x * mini.width, y: q.demoHeight.from.y * mini.height };
+      const hTo = { x: q.demoHeight.to.x * mini.width, y: q.demoHeight.to.y * mini.height };
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.moveTo(hFrom.x, hFrom.y);
+      ctx.lineTo(hTo.x, hTo.y);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#059669';
+      ctx.stroke();
+    }
+
+    // 數字輸入輔助
+    function appendDigit(d) {
+      const input = document.getElementById('answerInput');
+      if (d === '.' && input.value.includes('.')) return;
+      input.value += d;
+    }
+    function backspaceDigit() {
+      const input = document.getElementById('answerInput');
+      input.value = input.value.slice(0, -1);
+    }
+    function clearDigit() {
+      document.getElementById('answerInput').value = '';
+    }
+
+    function checkCalculationAnswer() {
+      const q = getCurrentQuestion();
+      const val = parseFloat(document.getElementById('answerInput').value);
+      const fb = document.getElementById('calcFeedback');
+      fb.classList.remove('hidden', 'bg-emerald-100', 'border-emerald-500', 'text-emerald-900', 'bg-rose-100', 'border-rose-500', 'text-rose-900');
+
+      if (isNaN(val)) {
+        fb.textContent = '⚠️ 請先輸入算出的面積數字喔！';
+        fb.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+        return;
+      }
+
+      if (Math.abs(val - q.answer) < 0.01) {
+        state.stage3Solved = true;
+        updateStageTabsUI();
+        fb.textContent = `🏆 恭喜答對！正確面積就是 ${q.answer} cm²！`;
+        fb.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+      } else {
+        const shapeType = getEffectiveShapeType();
+        let extraHint = '再檢查一下算式與乘法計算喔！';
+        if ((shapeType === 'triangle' || shapeType === 'trapezoid') && Math.abs(val - q.answer * 2) < 0.01) {
+          extraHint = '💡 差一點點！你算出來的是「2倍」的面積，記得要「÷ 2」喔！';
+        }
+        fb.textContent = `❌ 答案不對喔！${extraHint}`;
+        fb.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+      }
+    }
+
+    function toggleSolutionBox() {
+      document.getElementById('solutionBox').classList.toggle('hidden');
+    }
+
+    // ==================== 8. 自適應畫布尺寸調整 ====================
+    function resizeAllCanvases() {
+      const geoContainer = document.getElementById('geoCanvasContainer');
+      if (geoContainer && geoContainer.clientWidth > 0) {
+        geoCanvas.width = geoContainer.clientWidth;
+        geoCanvas.height = geoContainer.clientHeight;
+        drawGeoCanvas();
+      }
+
+      const writeContainer = document.getElementById('writeCanvasContainer');
+      if (writeContainer && writeContainer.clientWidth > 0) {
+        writeCanvas.width = writeContainer.clientWidth;
+        writeCanvas.height = writeContainer.clientHeight;
+        redrawHandwriting();
+      }
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+    window.onload = function () {
+      initNavigation();
+      loadQuestion();
+    };
+  </script>
+</body>
+</html>
