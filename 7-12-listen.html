@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>向日葵班圈詞測驗</title>
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 適合國小學生閱讀與教室大屏顯示的字體與溫暖向日葵背景 */
+        body {
+            font-family: 'Nunito', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
+            background-color: #fffbeb;
+            background-image: radial-gradient(#fde68a 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 朗讀中按鈕呼吸動畫 */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); }
+            50% { box-shadow: 0 0 0 12px rgba(249, 115, 22, 0); }
+        }
+
+        .speaking-active {
+            animation: pulseGlow 1.2s infinite;
+        }
+
+        /* AI 變聲載入中微動態 */
+        @keyframes loadingPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.78; transform: scale(0.98); }
+        }
+
+        .loading-voice {
+            animation: loadingPulse 0.9s ease-in-out infinite;
+        }
+
+        /* 手寫板淡色輔助虛線格線（不影響 Canvas 清除） */
+        .writing-grid {
+            background-color: #ffffff;
+            background-image:
+                repeating-linear-gradient(
+                    to right,
+                    transparent,
+                    transparent calc(25% - 1px),
+                    rgba(251, 191, 36, 0.35) calc(25% - 1px),
+                    rgba(251, 191, 36, 0.35) 25%
+                ),
+                linear-gradient(
+                    to bottom,
+                    transparent calc(50% - 1px),
+                    rgba(245, 158, 11, 0.35) 50%,
+                    transparent calc(50% + 1px)
+                );
+        }
+
+        /* 畫筆選中樣式 */
+        .tool-active {
+            transform: scale(1.12);
+            box-shadow: 0 0 0 3px #f59e0b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4">
+
+    <!-- 測驗主要容器（max-w-5xl 專為教室觸控大屏設計） -->
+    <div id="app-container" class="bg-white/95 backdrop-blur shadow-2xl rounded-3xl p-4 sm:p-6 md:p-8 max-w-5xl w-full border-t-8 border-yellow-400 relative">
+
+        <!-- ================= 1. 首頁與課別選擇畫面 ================= -->
+        <div id="start-screen" class="text-center fade-in block py-2 sm:py-4">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-amber-900 mb-3 tracking-wide">🌻 向日葵班圈詞測驗</h1>
+            <p class="text-gray-700 mb-5 text-base sm:text-xl leading-relaxed max-w-2xl mx-auto">
+                向日葵班的小朋友，準備好挑戰你的語詞能力了嗎？<br>
+                聽聽看語詞解釋，在手寫板上寫出正確的圈詞！<br>
+                <span class="inline-block mt-2 text-orange-600 font-bold bg-orange-50 px-4 py-1 rounded-full border border-orange-200">
+                    💡 提示：四字詞語會優先隨機出題，其餘語詞接續隨機出題！
+                </span>
+            </p>
+
+            <!-- 課別複選區（依第三、第四單元分組，附快捷按鈕） -->
+            <div class="mb-5 bg-yellow-50/90 p-4 sm:p-6 rounded-2xl border-2 border-yellow-200 max-w-2xl mx-auto shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 class="text-lg sm:text-xl font-bold text-amber-800">📚 請選擇要測驗的課別：</h2>
+                    <!-- 快捷勾選按鈕 -->
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="selectUnit(3)" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3 py-1.5 rounded-xl text-sm border border-amber-300 transition-colors active:scale-95">
+                            第三單元全選
+                        </button>
+                        <button type="button" onclick="selectUnit(4)" class="bg-orange-100 hover:bg-orange-200 text-orange-900 font-bold px-3 py-1.5 rounded-xl text-sm border border-orange-300 transition-colors active:scale-95">
+                            第四單元全選
+                        </button>
+                        <button type="button" onclick="toggleAllLessons()" class="bg-white hover:bg-yellow-100 text-gray-700 font-bold px-3 py-1.5 rounded-xl text-sm border border-gray-300 transition-colors active:scale-95">
+                            全部勾選／取消
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 第三單元 -->
+                <div class="mb-4 text-left">
+                    <div class="text-sm font-extrabold text-amber-700 mb-2 pl-1">📖 第三單元（共 49 題）</div>
+                    <div class="flex flex-col gap-2.5">
+                        <label class="flex items-center space-x-4 cursor-pointer bg-white hover:bg-yellow-100/70 p-3 rounded-xl border border-yellow-200 transition-colors shadow-sm">
+                            <input type="checkbox" id="lesson7" data-unit="3" checked onchange="updateSelectedCount()" class="lesson-checkbox w-6 h-6 accent-yellow-500 rounded cursor-pointer">
+                            <span class="text-gray-800 font-bold text-lg sm:text-xl flex-1">第七課　高第的魔法建築</span>
+                            <span class="text-sm font-semibold text-amber-700 bg-yellow-100 px-2.5 py-1 rounded-full">16 題</span>
+                        </label>
+                        <label class="flex items-center space-x-4 cursor-pointer bg-white hover:bg-yellow-100/70 p-3 rounded-xl border border-yellow-200 transition-colors shadow-sm">
+                            <input type="checkbox" id="lesson8" data-unit="3" checked onchange="updateSelectedCount()" class="lesson-checkbox w-6 h-6 accent-yellow-500 rounded cursor-pointer">
+                            <span class="text-gray-800 font-bold text-lg sm:text-xl flex-1">第八課　嘗嘗我的家鄉味</span>
+                            <span class="text-sm font-semibold text-amber-700 bg-yellow-100 px-2.5 py-1 rounded-full">15 題</span>
+                        </label>
+                        <label class="flex items-center space-x-4 cursor-pointer bg-white hover:bg-yellow-100/70 p-3 rounded-xl border border-yellow-200 transition-colors shadow-sm">
+                            <input type="checkbox" id="lesson9" data-unit="3" checked onchange="updateSelectedCount()" class="lesson-checkbox w-6 h-6 accent-yellow-500 rounded cursor-pointer">
+                            <span class="text-gray-800 font-bold text-lg sm:text-xl flex-1">第九課　小小力量將世界照亮</span>
+                            <span class="text-sm font-semibold text-amber-700 bg-yellow-100 px-2.5 py-1 rounded-full">18 題</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 第四單元 -->
+                <div class="text-left">
+                    <div class="text-sm font-extrabold text-orange-700 mb-2 pl-1">📖 第四單元（共 41 題）</div>
+                    <div class="flex flex-col gap-2.5">
+                        <label class="flex items-center space-x-4 cursor-pointer bg-white hover:bg-orange-50 p-3 rounded-xl border border-orange-200 transition-colors shadow-sm">
+                            <input type="checkbox" id="lesson10" data-unit="4" checked onchange="updateSelectedCount()" class="lesson-checkbox w-6 h-6 accent-orange-500 rounded cursor-pointer">
+                            <span class="text-gray-800 font-bold text-lg sm:text-xl flex-1">第十課　男生說，女生說</span>
+                            <span class="text-sm font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full">15 題</span>
+                        </label>
+                        <label class="flex items-center space-x-4 cursor-pointer bg-white hover:bg-orange-50 p-3 rounded-xl border border-orange-200 transition-colors shadow-sm">
+                            <input type="checkbox" id="lesson11" data-unit="4" checked onchange="updateSelectedCount()" class="lesson-checkbox w-6 h-6 accent-orange-500 rounded cursor-pointer">
+                            <span class="text-gray-800 font-bold text-lg sm:text-xl flex-1">第十一課　耶誕禮物</span>
+                            <span class="text-sm font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full">15 題</span>
+                        </label>
+                        <label class="flex items-center space-x-4 cursor-pointer bg-white hover:bg-orange-50 p-3 rounded-xl border border-orange-200 transition-colors shadow-sm">
+                            <input type="checkbox" id="lesson12" data-unit="4" checked onchange="updateSelectedCount()" class="lesson-checkbox w-6 h-6 accent-orange-500 rounded cursor-pointer">
+                            <span class="text-gray-800 font-bold text-lg sm:text-xl flex-1">第十二課　漫遊詩情</span>
+                            <span class="text-sm font-semibold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-full">11 題</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 已勾選總題數與語音狀態 -->
+            <div class="mb-4 flex flex-col items-center gap-2">
+                <div class="inline-flex items-center gap-2 bg-amber-100/90 border border-amber-300 text-amber-900 font-extrabold px-5 py-1.5 rounded-full text-base sm:text-lg">
+                    📝 目前已勾選：<span id="selected-total-count" class="text-orange-600 text-xl">90</span> 題
+                </div>
+            </div>
+
+            <!-- 首頁特色腔調選擇與試聽區 -->
+            <div class="mb-5 bg-orange-50/90 p-4 sm:p-5 rounded-2xl border-2 border-orange-200 max-w-2xl mx-auto shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-lg sm:text-xl font-bold text-amber-900">🎙️ 選擇朗讀腔調：</h2>
+                        <span id="start-engine-badge" class="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                            ✨ AI 擬真腔調
+                        </span>
+                    </div>
+                    <button id="preview-accent-btn" type="button" onclick="previewSelectedAccent()" class="bg-gradient-to-r from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-white font-bold px-4 py-2 rounded-xl text-sm sm:text-base shadow-sm transition-all active:scale-95">
+                        🔊 試聽腔調
+                    </button>
+                </div>
+
+                <!-- 腔調快捷按鈕群（共 8 個選項：7 種固定腔調 + 隨機盲盒） -->
+                <div id="start-accent-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm sm:text-base">
+                    <button type="button" data-accent="tw_child" onclick="selectAccent('tw_child')" class="accent-pill bg-amber-400 text-white border-amber-500 shadow-sm font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        👧 台灣童聲
+                    </button>
+                    <button type="button" data-accent="tw_teacher" onclick="selectAccent('tw_teacher')" class="accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        👩‍🏫 台灣老師
+                    </button>
+                    <button type="button" data-accent="tw_guoyu" onclick="selectAccent('tw_guoyu')" class="accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        🧋 台灣國語
+                    </button>
+                    <button type="button" data-accent="shandong" onclick="selectAccent('shandong')" class="accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        🥟 山東腔
+                    </button>
+                    <button type="button" data-accent="sichuan" onclick="selectAccent('sichuan')" class="accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        🌶️ 四川腔
+                    </button>
+                    <button type="button" data-accent="cantonese" onclick="selectAccent('cantonese')" class="accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        🫖 廣東腔
+                    </button>
+                    <button type="button" data-accent="dongbei" onclick="selectAccent('dongbei')" class="accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        ❄️ 東北腔
+                    </button>
+                    <button type="button" data-accent="random" onclick="selectAccent('random')" class="accent-pill bg-white hover:bg-purple-50 text-purple-700 border-purple-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95">
+                        🎲 隨機盲盒
+                    </button>
+                </div>
+
+                <div id="voice-status-banner" class="mt-2.5 text-xs sm:text-sm text-amber-800 font-medium text-left leading-relaxed">
+                    ✨ 預設使用 AI 擬真腔調朗讀（山東／四川／東北／廣東／台灣國語等）；若離線或逾時將自動切換至系統語音。
+                </div>
+            </div>
+
+            <!-- 未勾選課別提示訊息 -->
+            <div id="selection-error" class="hidden mb-4">
+                <span class="text-red-600 font-bold bg-red-100 border border-red-200 px-5 py-2 rounded-xl inline-block">
+                    ⚠️ 請至少勾選一個課別才能開始喔！🌻
+                </span>
+            </div>
+
+            <button onclick="startNormalQuiz()" class="bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-white font-extrabold py-4 px-10 rounded-full text-2xl transition-all transform hover:scale-105 active:scale-95 shadow-lg">
+                開始測驗 🚀
+            </button>
+        </div>
+
+        <!-- ================= 2. 測驗進行畫面 ================= -->
+        <div id="quiz-screen" class="fade-in hidden flex flex-col">
+
+            <!-- 頂部狀態列：進度、得分、回首頁 -->
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3 pb-3 border-b-2 border-yellow-100">
+                <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                    <div class="text-gray-700 font-bold text-base sm:text-lg bg-yellow-50 border border-yellow-200 px-4 py-1.5 rounded-full">
+                        📝 第 <span id="current-question-num" class="text-amber-600 text-xl">1</span> 題 / 共 <span id="total-questions">90</span> 題
+                    </div>
+                    <div class="text-gray-700 font-bold text-base sm:text-lg bg-orange-50 border border-orange-200 px-4 py-1.5 rounded-full">
+                        ⭐ 得分：<span id="current-score" class="text-orange-600 text-xl">0</span>
+                    </div>
+                </div>
+                <button onclick="returnToMenu()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-4 py-2 rounded-xl text-sm sm:text-base transition-colors border border-gray-300">
+                    🏠 回首頁重新選課
+                </button>
+            </div>
+
+            <!-- 語音與模式控制列 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 bg-amber-50/80 p-2.5 sm:p-3 rounded-2xl border border-amber-200">
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- 腔調選擇下拉選單（與首頁同步） -->
+                    <div class="flex items-center gap-1.5 bg-white rounded-xl border border-amber-300 px-2.5 py-1 shadow-sm">
+                        <label for="quiz-accent-select" class="text-xs sm:text-sm font-bold text-amber-800 whitespace-nowrap">🎙️ 腔調</label>
+                        <select id="quiz-accent-select" onchange="selectAccent(this.value)" class="bg-transparent text-amber-950 font-bold text-sm sm:text-base py-1 pr-1 focus:outline-none cursor-pointer">
+                            <option value="tw_child">👧 台灣童聲</option>
+                            <option value="tw_teacher">👩‍🏫 台灣老師</option>
+                            <option value="tw_guoyu">🧋 台灣國語</option>
+                            <option value="shandong">🥟 山東腔</option>
+                            <option value="sichuan">🌶️ 四川腔</option>
+                            <option value="cantonese">🫖 廣東腔</option>
+                            <option value="dongbei">❄️ 東北腔</option>
+                            <option value="random">🎲 隨機盲盒腔調</option>
+                        </select>
+                    </div>
+
+                    <!-- 目前語音引擎提示小標籤 -->
+                    <span id="quiz-engine-badge" class="text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                        ✨ AI 擬真腔調
+                    </span>
+
+                    <!-- 語速調整 -->
+                    <div class="flex items-center bg-white rounded-xl border border-amber-300 p-1 shadow-sm">
+                        <span class="text-xs sm:text-sm font-bold text-gray-500 px-2">語速</span>
+                        <button id="speed-slow" onclick="setSpeechSpeed('slow')" class="px-2.5 py-1 rounded-lg text-sm font-bold text-gray-600 hover:bg-yellow-100 transition-colors">慢</button>
+                        <button id="speed-normal" onclick="setSpeechSpeed('normal')" class="px-2.5 py-1 rounded-lg text-sm font-bold bg-amber-400 text-white shadow-sm transition-colors">中</button>
+                        <button id="speed-fast" onclick="setSpeechSpeed('fast')" class="px-2.5 py-1 rounded-lg text-sm font-bold text-gray-600 hover:bg-yellow-100 transition-colors">快</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- 自動朗讀開關 -->
+                    <button id="auto-read-btn" onclick="toggleAutoRead()" class="bg-green-100 hover:bg-green-200 text-green-800 border border-green-300 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-all">
+                        🔊 自動朗讀：開
+                    </button>
+
+                    <!-- 純聽力模式開關 -->
+                    <button id="listening-mode-btn" onclick="toggleListeningMode()" class="bg-white hover:bg-purple-50 text-gray-700 border border-gray-300 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-all">
+                        🙈 純聽力模式：關
+                    </button>
+                </div>
+            </div>
+
+            <!-- 系統語音備援提示條（僅在切換至瀏覽器系統語音時顯示） -->
+            <div id="quiz-fallback-notice" class="hidden mb-3 text-xs sm:text-sm font-semibold text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2">
+                💻 系統語音（提醒：一般瀏覽器內建語音僅支援標準國語與廣東話，建議使用 Edge 瀏覽器以獲得山東／四川／東北系統語音）
+            </div>
+
+            <!-- 題目解釋區 + 再念一次按鈕 -->
+            <div class="mb-4 bg-yellow-50/60 rounded-2xl p-4 sm:p-5 border-2 border-yellow-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex-1 text-center sm:text-left">
+                    <div class="flex items-center justify-center sm:justify-start gap-2 mb-2 flex-wrap">
+                        <span id="lesson-badge" class="text-xs sm:text-sm font-bold text-amber-700 bg-yellow-200/80 px-3 py-0.5 rounded-full"></span>
+                        <span id="four-char-badge" class="hidden text-xs sm:text-sm font-extrabold text-orange-700 bg-orange-200 px-3 py-0.5 rounded-full">✨ 四字詞語挑戰</span>
+                        <span id="random-accent-badge" class="hidden text-xs sm:text-sm font-extrabold text-purple-800 bg-purple-100 border border-purple-300 px-3 py-0.5 rounded-full"></span>
+                    </div>
+                    <!-- 題目解釋文字 -->
+                    <p id="question-desc" class="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-800 leading-relaxed"></p>
+                    <!-- 純聽力模式遮罩提示 -->
+                    <p id="listening-placeholder" class="hidden text-xl sm:text-2xl font-bold text-purple-700 py-2">
+                        🎧 專心聽題目喔！
+                    </p>
+                </div>
+
+                <!-- 醒目的再念一次大按鈕 -->
+                <button id="replay-btn" onclick="handleReplayClick()" class="shrink-0 bg-gradient-to-r from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-white font-extrabold px-6 py-4 rounded-2xl text-lg sm:text-xl shadow-md transition-all transform hover:scale-105 active:scale-95 min-w-[160px]">
+                    🔊 再念一次
+                </button>
+            </div>
+
+            <!-- 正確解答顯示區（初始隱藏） -->
+            <div id="correct-answer-area" class="mb-4 text-center hidden fade-in">
+                <div class="inline-flex items-center justify-center gap-4 bg-red-50 px-6 sm:px-10 py-3 rounded-2xl border-4 border-red-300 shadow-inner">
+                    <span class="text-3xl sm:text-5xl font-black text-red-600 tracking-widest">
+                        正確解答：<span id="correct-answer-text"></span>
+                    </span>
+                    <button onclick="speakCurrentAnswer()" title="朗讀正確圈詞" class="bg-red-500 hover:bg-red-600 text-white font-bold p-3 rounded-full text-xl sm:text-2xl shadow transition-transform hover:scale-110 active:scale-95">
+                        🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- 手寫板與畫布工具列 -->
+            <div class="flex flex-col w-full">
+                <!-- 畫布工具列：筆色、粗細、清除重寫 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- 筆色選擇 -->
+                        <div class="flex items-center gap-2 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200">
+                            <span class="text-sm font-bold text-gray-600">筆色</span>
+                            <button id="color-black" onclick="setPenColor('#1f2937', 'color-black')" aria-label="黑色筆" class="w-8 h-8 rounded-full bg-gray-800 border-2 border-white shadow tool-active transition-transform"></button>
+                            <button id="color-blue" onclick="setPenColor('#2563eb', 'color-blue')" aria-label="藍色筆" class="w-8 h-8 rounded-full bg-blue-600 border-2 border-white shadow transition-transform"></button>
+                            <button id="color-red" onclick="setPenColor('#dc2626', 'color-red')" aria-label="紅色筆" class="w-8 h-8 rounded-full bg-red-600 border-2 border-white shadow transition-transform"></button>
+                        </div>
+
+                        <!-- 筆刷粗細 -->
+                        <div class="flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200">
+                            <span class="text-sm font-bold text-gray-600 mr-1">粗細</span>
+                            <button id="size-thin" onclick="setPenSize(6, 'size-thin')" class="px-3 py-1 rounded-lg text-sm font-bold bg-white border border-gray-300 text-gray-700 hover:bg-yellow-100">細</button>
+                            <button id="size-medium" onclick="setPenSize(12, 'size-medium')" class="px-3 py-1 rounded-lg text-sm font-bold bg-amber-400 text-white border border-amber-500 shadow-sm">中</button>
+                            <button id="size-thick" onclick="setPenSize(18, 'size-thick')" class="px-3 py-1 rounded-lg text-sm font-bold bg-white border border-gray-300 text-gray-700 hover:bg-yellow-100">粗</button>
+                        </div>
+                    </div>
+
+                    <!-- 清除重寫按鈕 -->
+                    <button onclick="clearCanvas()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-5 rounded-xl text-base sm:text-lg transition-all shadow-sm border border-gray-300 active:scale-95">
+                        🧹 清除重寫
+                    </button>
+                </div>
+
+                <!-- 手寫畫布本體 -->
+                <div class="w-full h-[260px] sm:h-[320px] md:h-[360px] border-4 border-yellow-400 rounded-2xl writing-grid shadow-inner relative overflow-hidden">
+                    <canvas id="drawing-board" class="absolute inset-0 w-full h-full touch-none cursor-crosshair"></canvas>
+                </div>
+
+                <!-- 作答與批改控制區 -->
+                <div class="w-full mt-4 flex gap-4">
+                    <!-- 顯示答案按鈕 -->
+                    <button id="show-answer-btn" onclick="showAnswerText()" class="w-full bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-white font-extrabold py-4 px-6 rounded-2xl text-2xl sm:text-3xl transition-all shadow-md tracking-wider active:scale-95">
+                        顯示答案 👀
+                    </button>
+
+                    <!-- 批改判定按鈕（初始隱藏） -->
+                    <div id="judge-btns" class="w-full flex gap-4 hidden">
+                        <button onclick="submitVerdict(true)" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-extrabold py-4 px-4 rounded-2xl text-xl sm:text-3xl transition-all shadow-md transform hover:scale-[1.02] active:scale-95">
+                            ✅ 答對（加分）
+                        </button>
+                        <button onclick="submitVerdict(false)" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-extrabold py-4 px-4 rounded-2xl text-xl sm:text-3xl transition-all shadow-md transform hover:scale-[1.02] active:scale-95">
+                            ❌ 答錯
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 3. 測驗結算與錯題回顧畫面 ================= -->
+        <div id="result-screen" class="text-center fade-in hidden py-4">
+            <div class="text-6xl sm:text-7xl mb-3">🏆</div>
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-amber-900 mb-4">測驗結束！</h1>
+
+            <div class="inline-flex flex-wrap justify-center items-center gap-6 bg-yellow-50 border-2 border-yellow-200 rounded-2xl px-8 py-5 mb-5 shadow-sm">
+                <div>
+                    <div class="text-gray-600 font-bold text-base sm:text-lg">總得分</div>
+                    <div class="text-4xl sm:text-5xl font-black text-amber-500 mt-1">
+                        <span id="final-score">0</span>
+                        <span class="text-2xl sm:text-3xl text-gray-400">/ <span id="final-total">90</span></span>
+                    </div>
+                </div>
+                <div class="h-12 w-px bg-yellow-300 hidden sm:block"></div>
+                <div>
+                    <div class="text-gray-600 font-bold text-base sm:text-lg">答對率</div>
+                    <div id="final-accuracy" class="text-4xl sm:text-5xl font-black text-orange-500 mt-1">0%</div>
+                </div>
+            </div>
+
+            <div id="result-message" class="text-xl sm:text-2xl mb-6 font-extrabold"></div>
+
+            <!-- 錯題回顧清單 -->
+            <div id="wrong-answers-container" class="mb-8 hidden text-left bg-orange-50/90 p-5 rounded-2xl border-2 border-orange-200 max-w-3xl mx-auto">
+                <h3 class="text-xl font-extrabold text-amber-900 mb-3 border-b-2 border-orange-200 pb-2 flex items-center justify-between flex-wrap gap-2">
+                    <span>📝 錯題回顧清單（共 <span id="wrong-count" class="text-red-600">0</span> 題）</span>
+                    <span class="text-sm font-medium text-orange-700">點擊 🔊 可聽語音複習</span>
+                </h3>
+                <ul id="wrong-answers-list" class="space-y-3 max-h-[340px] overflow-y-auto pr-1"></ul>
+            </div>
+
+            <!-- 結算操作按鈕 -->
+            <div class="flex flex-wrap justify-center gap-4">
+                <button id="retry-wrong-btn" onclick="retryWrongAnswers()" class="hidden bg-orange-500 hover:bg-orange-600 text-white font-extrabold py-3.5 px-8 rounded-full text-xl transition-all transform hover:scale-105 shadow-lg">
+                    🔄 只重測錯題
+                </button>
+                <button onclick="returnToMenu()" class="bg-yellow-500 hover:bg-yellow-600 text-white font-extrabold py-3.5 px-8 rounded-full text-xl transition-all transform hover:scale-105 shadow-lg">
+                    🏠 回首頁重新選課
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. 完整 6 課題庫（第三單元 + 第四單元，共 90 題）
+        // =========================================================================
+        const allLessonsData = {
+            '第七課　高第的魔法建築': [
+                { word: "設計", explanation: "預先規畫、製定圖樣。" },
+                { word: "圓弧", explanation: "數學上指圓周中的任何一段。本課用來形容彎曲、流動的線條。" },
+                { word: "鐵欄杆", explanation: "欄杆指有攔阻作用的圍欄。鐵欄杆為用鐵條做成的欄杆，通常鐵條會漆上一層油漆以防止生鏽。" },
+                { word: "一棟", explanation: "計算房屋建築物的單位。" },
+                { word: "磁磚", explanation: "一種質地細緻的磚。表面經塗釉處理，具有磁器般的光澤。抗潮耐熱，可用來鋪設地板或牆面。" },
+                { word: "鱗片", explanation: "覆在魚類或爬蟲類身體表面的小薄片，具有保護軀體的功能。" },
+                { word: "薑餅屋", explanation: "一種以薑餅作為材料的小房子，外面覆以糖果或糖霜，常被當作是耶誕節的節慶裝飾。" },
+                { word: "糖霜", explanation: "西式糕點上用於覆蓋或裝飾烘焙食品的糖製調味品。" },
+                { word: "張牙舞爪", explanation: "形容猛獸發威，也用來比喻張揚作勢，猖狂凶惡的樣子。" },
+                { word: "聖家堂", explanation: "一座未完工的天主教教堂，由高第所設計。它是世界上唯一還未竣工，就被列為世界遺產的建築。" },
+                { word: "天際", explanation: "天邊。" },
+                { word: "目瞪口呆", explanation: "形容因驚嚇或錯愕而神情呆滯的樣子。" },
+                { word: "彩繪玻璃", explanation: "一種專門用於窗的特殊裝飾，利用帶顏色的玻璃製品二次加工，常見於西方建築中。" },
+                { word: "世界遺產", explanation: "由世界遺產委員會決議通過的地標或區域。必須對全世界人類都具有「突出的普世價值」，在地理或歷史上具可辨識與特殊的意義。" },
+                { word: "投入", explanation: "心意專注。" },
+                { word: "堅持", explanation: "執意，不改變心意。" }
+            ],
+            '第八課　嘗嘗我的家鄉味': [
+                { word: "家鄉味", explanation: "富含故鄉風味的食品。" },
+                { word: "相撲", explanation: "一種流行於日本的競技運動，由兩名力士裸露上身，互相角力。" },
+                { word: "鮭魚子", explanation: "鮭魚的魚卵。為橙紅色球體。" },
+                { word: "山葵", explanation: "一種味道極為強烈的植物，多會磨成泥與食物搭配食用。" },
+                { word: "稠稠", explanation: "濃厚有黏性的。" },
+                { word: "旋律", explanation: "若干高低、長短、強弱不同的樂音，依節奏上的一定組織關係連續奏出。" },
+                { word: "麥餅", explanation: "指印度烤餅，常佐以各種咖哩醬汁食用。" },
+                { word: "硬是", explanation: "堅持去做。" },
+                { word: "扁扁", explanation: "形狀寬而薄的樣子。" },
+                { word: "抗議", explanation: "對他人的意見或措施表示反對。" },
+                { word: "拉筋", explanation: "一種伸展運動，藉拉伸人體舒緩肌肉、筋脈，有時是運動前熱身的方式。課文中指的是醃泡菜前，將菜葉伸展開來，抹鹽使其脫水的步驟。" },
+                { word: "辣椒", explanation: "植物名。果實大多呈細長形，可供調味或調理。" },
+                { word: "大蒜", explanation: "植物名。葉扁平，多為淺綠，氣味微臭。莖葉皆可食。課文中指的是其地下鱗莖，味道辣，有刺激性氣味，又稱「蒜頭」。" },
+                { word: "疊羅漢", explanation: "一種雜技表演。人上架人，可變化各種式樣。" },
+                { word: "蓋子", explanation: "有覆蓋功能的東西。" }
+            ],
+            '第九課　小小力量將世界照亮': [
+                { word: "一股", explanation: "量詞，計算力氣或氣體等的單位。" },
+                { word: "藉由", explanation: "透過、經由。" },
+                { word: "探訪", explanation: "拜訪探問。" },
+                { word: "購買", explanation: "採買。" },
+                { word: "火車票", explanation: "搭乘火車所需的票券憑證。" },
+                { word: "售票機", explanation: "販售票券的機器。" },
+                { word: "協助", explanation: "協力幫助。" },
+                { word: "翻譯", explanation: "將某種語言文字用另外一種語言文字表達。" },
+                { word: "鐵路局", explanation: "為臺灣鐵路管理局的簡稱，負責經營臺灣的傳統鐵路系統。已改制為「國營臺灣鐵路股份有限公司」。" },
+                { word: "死亡", explanation: "喪失生命。" },
+                { word: "捐款", explanation: "捐獻錢財。" },
+                { word: "開挖", explanation: "動工挖掘。" },
+                { word: "賺錢", explanation: "賺取財利。" },
+                { word: "鄰居", explanation: "住處相近的人家。" },
+                { word: "加幣", explanation: "加拿大的法定貨幣。" },
+                { word: "不夠", explanation: "不足，未達到所需求的標準。" },
+                { word: "基金會", explanation: "為興辦、發展某種事業或活動而組成的團體。" },
+                { word: "付諸實行", explanation: "將想法、計畫用具體行動實現。" }
+            ],
+            '第十課　男生說，女生說': [
+                { word: "多管閒事", explanation: "超過本分，插手別人的事情。" },
+                { word: "究竟", explanation: "到底。" },
+                { word: "陣營", explanation: "因共同的目標或利益而聯合起來的團體。" },
+                { word: "擔心", explanation: "掛念、不放心。" },
+                { word: "鬧彆扭", explanation: "彼此由於某原因合不來，所以表現不合作的態度或故意為難對方。" },
+                { word: "規勸", explanation: "鄭重的勸人改過。" },
+                { word: "記仇", explanation: "將仇恨記在心裡。" },
+                { word: "討論", explanation: "相互探討研究，以尋求結論。" },
+                { word: "一鍋", explanation: "量詞，計算鍋子盛裝的食物或水的單位。" },
+                { word: "聯繫", explanation: "聯絡維繫。" },
+                { word: "互相", explanation: "指彼此平等對待的關係。" },
+                { word: "情誼", explanation: "人與人之間彼此關愛的情感。" },
+                { word: "畢業", explanation: "在學校或訓練班修完規定的課程。" },
+                { word: "音訊", explanation: "消息。" },
+                { word: "光明磊落", explanation: "形容心地坦蕩、清白無私。" }
+            ],
+            '第十一課　耶誕禮物': [
+                { word: "瀑布", explanation: "從高處直瀉而下的水流，遠望似布匹垂落。" },
+                { word: "財富", explanation: "有價值或能滿足人類所需的物品。" },
+                { word: "炫耀", explanation: "誇耀、顯耀。" },
+                { word: "黯然失色", explanation: "黯淡而失去光彩。" },
+                { word: "金錶", explanation: "金色的懷錶。懷錶是一種沒有錶帶，隨身攜帶的鐘錶，傳統的懷錶用一條錶鍊繫在衣服口袋中，使用的時候掏出來看。" },
+                { word: "守衛", explanation: "看守、防衛的人。" },
+                { word: "吹鬍子", explanation: "形容盛怒的樣子。" },
+                { word: "輕盈", explanation: "輕鬆愉快。" },
+                { word: "飛逝", explanation: "快速消逝。" },
+                { word: "百貨公司", explanation: "集各類商品於一處，依其類別分部售賣的商店。較一般百貨店規模大、貨品多。" },
+                { word: "禱告", explanation: "祝告鬼神或上帝，以求福佑。" },
+                { word: "上帝", explanation: "基督教教徒對所信仰、崇拜的神的稱呼。" },
+                { word: "驚訝", explanation: "驚奇訝異。" },
+                { word: "恍然大悟", explanation: "忽然完全明白。" },
+                { word: "昂貴", explanation: "價格很高。" }
+            ],
+            '第十二課　漫遊詩情': [
+                { word: "鳥鳴澗", explanation: "唐代詩人王維的詩作，描繪春山靜夜的景色。這裡的「鳴」當作動詞，指鳥在山澗中啼叫。" },
+                { word: "桂花", explanation: "桂樹所開的花，花細小有香味，呈白色或淡黃色。可供觀賞及作為香料。" },
+                { word: "幽靜", explanation: "幽雅清靜。" },
+                { word: "繚繞", explanation: "環繞、盤旋。" },
+                { word: "描寫", explanation: "以色彩、文字或圖畫等，把事物的形象、情狀表現出來。" },
+                { word: "敏銳", explanation: "感覺靈敏，見識深刻。" },
+                { word: "白帝城", explanation: "地名，在中國四川省境內。東漢時，公孫述據此築城，自稱為「白帝」，故以為名。位居高山，形勢險要。" },
+                { word: "猿聲", explanation: "猿猴的叫聲。" },
+                { word: "輕舟", explanation: "輕快的船。" },
+                { word: "獲赦", explanation: "應受的刑罰得到免除。" },
+                { word: "歸心似箭", explanation: "形容回家的心意非常迫切。" }
+            ]
+        };
+
+        // 課別 checkbox ID 與標題對應表
+        const lessonMap = [
+            { id: 'lesson7', title: '第七課　高第的魔法建築' },
+            { id: 'lesson8', title: '第八課　嘗嘗我的家鄉味' },
+            { id: 'lesson9', title: '第九課　小小力量將世界照亮' },
+            { id: 'lesson10', title: '第十課　男生說，女生說' },
+            { id: 'lesson11', title: '第十一課　耶誕禮物' },
+            { id: 'lesson12', title: '第十二課　漫遊詩情' }
+        ];
+
+        // =========================================================================
+        // 2. 狀態變數與 DOM 元素
+        // =========================================================================
+        let quizList = [];
+        let currentIndex = 0;
+        let score = 0;
+        let wrongAnswers = [];
+        let isAnswerShown = false;
+
+        // 語音設定狀態
+        const speechSupported = 'speechSynthesis' in window;
+        let systemVoices = [];
+        let selectedAccent = 'tw_child';        // 使用者選擇的腔調（含 'random'）
+        let currentQuestionAccent = 'tw_child'; // 本題實際使用的腔調（隨機盲盒時每題重抽）
+        let speedMode = 'normal';               // 'slow' | 'normal' | 'fast'
+        let autoReadEnabled = true;
+        let listeningModeEnabled = false;
+        let isSpeakingQuestion = false;
+        let isGeneratingAudio = false;
+        let currentUtterance = null;
+        let currentAudio = null;
+        let currentAbortController = null;
+        let speakRequestId = 0;
+        let speakTimer = null;
+
+        // AI TTS 前端音檔快取：key = `${accentKey}|${speedMode}|${text}` -> wavObjectUrl
+        const ttsCache = new Map();
+
+        // Gemini TTS API 設定（Canvas 執行環境會自動注入 apiKey）
+        const GEMINI_TTS_API_KEY = "";
+        const GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
+        // 7 種固定特色腔調設定（主引擎 Gemini TTS 語音導演指令 + 備援 Web Speech API）
+        const ACCENT_CONFIGS = {
+            'tw_child': {
+                label: '👧 台灣童聲',
+                voiceName: 'Leda',
+                promptStyle: '請扮演一位活潑可愛、聲音清脆的台灣國小五年級小朋友，用自然輕快、語調略微上揚、充滿台灣日常童言親切感的台灣國語口音清楚朗讀',
+                fallbackMatchers: [
+                    v => /HsiaoChen/i.test(v.name),
+                    v => /Google\s*國語（臺灣）|Google\s*國語\(臺灣\)/i.test(v.name),
+                    v => /Meijia|Yating/i.test(v.name),
+                    v => /^zh[-_]TW$/i.test(v.lang),
+                    v => /zh[-_]TW/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-TW',
+                fallbackPitch: 1.32,
+                fallbackRateOffset: 0
+            },
+            'tw_teacher': {
+                label: '👩‍🏫 台灣老師',
+                voiceName: 'Kore',
+                promptStyle: '請扮演一位溫柔親切、字正腔圓的台灣國小女老師，用標準清晰、柔和自然的台灣國語發音朗讀',
+                fallbackMatchers: [
+                    v => /HsiaoChen/i.test(v.name),
+                    v => /Google\s*國語（臺灣）|Google\s*國語\(臺灣\)/i.test(v.name),
+                    v => /Meijia|Yating/i.test(v.name),
+                    v => /^zh[-_]TW$/i.test(v.lang),
+                    v => /zh[-_]TW/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-TW',
+                fallbackPitch: 1.0,
+                fallbackRateOffset: 0
+            },
+            'tw_guoyu': {
+                label: '🧋 台灣國語',
+                voiceName: 'Orus',
+                promptStyle: '請徹底脫離標準普通話，扮演一位親切幽默的台灣阿公或阿嬤，用道地濃厚的「台灣國語」（帶有明顯台語腔調的國語，把捲舌音 zh/ch/sh 自然唸成平舌 z/c/s、語尾輕鬆上揚、節奏溫暖逗趣）朗讀，同時讓小朋友聽懂題目意思',
+                fallbackMatchers: [
+                    v => /YunJhe/i.test(v.name),
+                    v => /^zh[-_]TW$/i.test(v.lang),
+                    v => /zh[-_]TW/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-TW',
+                fallbackPitch: 0.92,
+                fallbackRateOffset: -0.04
+            },
+            'shandong': {
+                label: '🥟 山東腔',
+                voiceName: 'Fenrir',
+                promptStyle: '請徹底脫離標準普通話，扮演一位大嗓門豪邁的山東老大爺，用非常道地、濃重、豪爽的山東話（濟南／青島膠東方言口音）朗讀！務必展現山東話招牌「倒裝調」特徵（陰平偏低降、去聲明顯上揚、捲舌有力渾厚、帶有濃濃山東味兒），開頭加上極短一聲「俺說啊，」再緊接著用濃重山東調把原文唸清楚，絕不能唸成標準普通話',
+                fallbackMatchers: [
+                    v => /shandong|yunxiang/i.test(v.name) || /shandong/i.test(v.lang),
+                    v => /Yunjian|Yunyang/i.test(v.name),
+                    v => /^zh[-_]CN$/i.test(v.lang),
+                    v => /zh[-_]CN/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-CN',
+                fallbackPitch: 0.85,
+                fallbackRateOffset: -0.04
+            },
+            'sichuan': {
+                label: '🌶️ 四川腔',
+                voiceName: 'Puck',
+                promptStyle: '請徹底脫離標準普通話，扮演一位幽默爽朗的成都本地人，用非常道地、濃重的四川成都／重慶方言（西南官話四川話）朗讀！務必展現道地四川話聲調轉變（陰平高平、陽平低降、上聲高降、去聲低升，平翹舌不分 z/c/s、n/l 混讀、語氣活潑麻辣幽默帶濃濃川味兒），同時讓小學生聽得懂題目，絕不能唸成標準普通話',
+                fallbackMatchers: [
+                    v => /sichuan/i.test(v.name) || /sichuan/i.test(v.lang),
+                    v => /yunxi/i.test(v.name) && /sichuan/i.test(v.name),
+                    v => /^zh[-_]CN$/i.test(v.lang),
+                    v => /zh[-_]CN/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-CN',
+                fallbackPitch: 1.12,
+                fallbackRateOffset: 0.03
+            },
+            'cantonese': {
+                label: '🫖 廣東腔',
+                voiceName: 'Aoede',
+                promptStyle: '請用非常道地標準的香港粵語（廣東話）自然流暢地朗讀以下內容，咬字清晰親切',
+                fallbackMatchers: [
+                    v => /cantonese|hiugaai|wanlung|hiumaan|sinji/i.test(v.name),
+                    v => /^zh[-_]HK$/i.test(v.lang),
+                    v => /zh[-_]HK/i.test(v.lang),
+                    v => /^zh[-_]TW$/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-HK',
+                fallbackPitch: 1.0,
+                fallbackRateOffset: 0
+            },
+            'dongbei': {
+                label: '❄️ 東北腔',
+                voiceName: 'Charon',
+                promptStyle: '請徹底脫離標準普通話，扮演一位熱情豪爽幽默的瀋陽／哈爾濱老鐵，用非常道地、濃重的中國東北話「大碴子味」朗讀！務必展現東北方言招牌特徵（重音拉長、語調高低起伏誇張有戲劇感、尾音自然上挑、帶爽朗豪氣與地道兒化韻感），同時讓小學生聽得懂題目，絕不能唸成標準普通話',
+                fallbackMatchers: [
+                    v => /liaoning|xiaobei|dongbei/i.test(v.name) || /liaoning/i.test(v.lang),
+                    v => /Yunjian|Yunyang/i.test(v.name),
+                    v => /^zh[-_]CN$/i.test(v.lang),
+                    v => /zh[-_]CN/i.test(v.lang)
+                ],
+                fallbackLang: 'zh-CN',
+                fallbackPitch: 0.94,
+                fallbackRateOffset: 0.04
+            }
+        };
+
+        const FIXED_ACCENT_KEYS = Object.keys(ACCENT_CONFIGS);
+
+        // 畫布狀態
+        const canvas = document.getElementById('drawing-board');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let penColor = '#1f2937';
+        let penSize = 12;
+        let strokes = []; // 儲存筆畫紀錄，視窗縮放時可重繪不遺失
+        let currentStroke = null;
+
+        // DOM 元素
+        const screenStart = document.getElementById('start-screen');
+        const screenQuiz = document.getElementById('quiz-screen');
+        const screenResult = document.getElementById('result-screen');
+
+        const elSelectedTotalCount = document.getElementById('selected-total-count');
+        const elQuestionNum = document.getElementById('current-question-num');
+        const elTotalQuestions = document.getElementById('total-questions');
+        const elCurrentScore = document.getElementById('current-score');
+        const elLessonBadge = document.getElementById('lesson-badge');
+        const elFourCharBadge = document.getElementById('four-char-badge');
+        const elRandomAccentBadge = document.getElementById('random-accent-badge');
+        const elQuestionDesc = document.getElementById('question-desc');
+        const elListeningPlaceholder = document.getElementById('listening-placeholder');
+        const elReplayBtn = document.getElementById('replay-btn');
+        const elPreviewAccentBtn = document.getElementById('preview-accent-btn');
+        const elQuizAccentSelect = document.getElementById('quiz-accent-select');
+        const elStartEngineBadge = document.getElementById('start-engine-badge');
+        const elQuizEngineBadge = document.getElementById('quiz-engine-badge');
+        const elQuizFallbackNotice = document.getElementById('quiz-fallback-notice');
+
+        const elCorrectAnswerArea = document.getElementById('correct-answer-area');
+        const elCorrectAnswerText = document.getElementById('correct-answer-text');
+        const elShowAnswerBtn = document.getElementById('show-answer-btn');
+        const elJudgeBtns = document.getElementById('judge-btns');
+        const elSelectionError = document.getElementById('selection-error');
+        const elVoiceStatusBanner = document.getElementById('voice-status-banner');
+
+        // =========================================================================
+        // 3. 多地區特色腔調雙引擎朗讀系統（Gemini TTS 主引擎 + Web Speech API 備援）
+        // =========================================================================
+
+        // 載入瀏覽器系統語音清單（作為自動備援引擎）
+        function loadSystemVoices() {
+            if (!speechSupported) return;
+            try {
+                const voices = window.speechSynthesis.getVoices();
+                if (voices && voices.length > 0) {
+                    systemVoices = voices;
+                }
+            } catch (err) {
+                console.warn('無法取得系統語音清單：', err);
+            }
+        }
+
+        if (speechSupported) {
+            loadSystemVoices();
+            if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+                window.speechSynthesis.onvoiceschanged = loadSystemVoices;
+            }
+        }
+
+        // 更新引擎提示小標籤（✨ AI 擬真腔調 / 💻 系統語音）
+        function updateEngineBadge(engineType) {
+            const isAI = engineType === 'ai';
+            const badgeText = isAI ? '✨ AI 擬真腔調' : '💻 系統語音';
+            const cls = isAI
+                ? 'bg-amber-100 text-amber-900 border-amber-300'
+                : 'bg-sky-100 text-sky-900 border-sky-300';
+
+            if (elQuizEngineBadge) {
+                elQuizEngineBadge.textContent = badgeText;
+                elQuizEngineBadge.className = `text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl border whitespace-nowrap ${cls}`;
+            }
+            if (elStartEngineBadge) {
+                elStartEngineBadge.textContent = badgeText;
+                elStartEngineBadge.className = `text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full border ${cls}`;
+            }
+            if (elQuizFallbackNotice) {
+                elQuizFallbackNotice.classList.toggle('hidden', isAI);
+            }
+            if (elVoiceStatusBanner) {
+                if (isAI) {
+                    elVoiceStatusBanner.textContent = '✨ 目前由 AI 擬真腔調引擎驅動，可自由體驗山東／四川／東北／廣東／台灣國語等特色腔調！';
+                    elVoiceStatusBanner.className = 'mt-2.5 text-xs sm:text-sm text-amber-800 font-medium text-left leading-relaxed';
+                } else {
+                    elVoiceStatusBanner.textContent = '💻 系統語音（提醒：一般瀏覽器內建語音僅支援標準國語與廣東話，建議使用 Edge 瀏覽器以獲得山東／四川／東北系統語音）';
+                    elVoiceStatusBanner.className = 'mt-2.5 text-xs sm:text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2 font-semibold text-left leading-relaxed';
+                }
+            }
+        }
+
+        // 切換腔調（同步首頁按鈕群與測驗頁下拉選單）
+        function selectAccent(accentKey) {
+            selectedAccent = accentKey;
+
+            // 同步測驗畫面下拉選單
+            if (elQuizAccentSelect && elQuizAccentSelect.value !== accentKey) {
+                elQuizAccentSelect.value = accentKey;
+            }
+
+            // 同步首頁按鈕樣式
+            document.querySelectorAll('#start-accent-buttons .accent-pill').forEach(btn => {
+                const isSelected = btn.dataset.accent === accentKey;
+                const isRandom = btn.dataset.accent === 'random';
+                if (isSelected) {
+                    btn.className = isRandom
+                        ? 'accent-pill bg-purple-500 text-white border-purple-600 shadow-sm font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95'
+                        : 'accent-pill bg-amber-400 text-white border-amber-500 shadow-sm font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95';
+                } else {
+                    btn.className = isRandom
+                        ? 'accent-pill bg-white hover:bg-purple-50 text-purple-700 border-purple-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95'
+                        : 'accent-pill bg-white hover:bg-yellow-100 text-gray-700 border-amber-200 font-bold py-2.5 px-2 rounded-xl border-2 transition-all active:scale-95';
+                }
+            });
+
+            // 若目前正在測驗中，立即更新本題腔調並視需要更新隨機徽章
+            if (!screenQuiz.classList.contains('hidden')) {
+                resolveQuestionAccent();
+            }
+        }
+
+        // 決定本題要使用的腔調（隨機盲盒模式會隨機抽籤並顯示標籤）
+        function resolveQuestionAccent() {
+            if (selectedAccent === 'random') {
+                const randomIndex = Math.floor(Math.random() * FIXED_ACCENT_KEYS.length);
+                currentQuestionAccent = FIXED_ACCENT_KEYS[randomIndex];
+                elRandomAccentBadge.textContent = `🎲 本題腔調：${ACCENT_CONFIGS[currentQuestionAccent].label}`;
+                elRandomAccentBadge.classList.remove('hidden');
+            } else {
+                currentQuestionAccent = selectedAccent;
+                elRandomAccentBadge.classList.add('hidden');
+            }
+            return currentQuestionAccent;
+        }
+
+        // 首頁試聽所選腔調
+        function previewSelectedAccent() {
+            unlockSpeechEngine();
+            let previewAccentKey = selectedAccent;
+            if (previewAccentKey === 'random') {
+                previewAccentKey = FIXED_ACCENT_KEYS[Math.floor(Math.random() * FIXED_ACCENT_KEYS.length)];
+                elVoiceStatusBanner.textContent = `🎲 盲盒試聽抽中：${ACCENT_CONFIGS[previewAccentKey].label}！`;
+            } else {
+                elVoiceStatusBanner.textContent = `🎙️ 正在試聽：${ACCENT_CONFIGS[previewAccentKey].label}`;
+            }
+
+            const sampleText = '向日葵班的小朋友，準備好挑戰圈詞測驗了嗎？';
+            speakText(sampleText, {
+                accentKey: previewAccentKey,
+                isQuestionReading: false,
+                isPreview: true
+            });
+        }
+
+        // 解鎖瀏覽器自動播放語音（在點擊按鈕時呼叫）
+        function unlockSpeechEngine() {
+            if (!speechSupported) return;
+            try {
+                window.speechSynthesis.cancel();
+                const silentUtterance = new SpeechSynthesisUtterance('');
+                silentUtterance.volume = 0;
+                window.speechSynthesis.speak(silentUtterance);
+            } catch (err) {
+                console.warn('語音解鎖略過：', err);
+            }
+        }
+
+        // 取得語速設定（供 AI prompt 與 Web Speech API 使用）
+        function getSpeedConfig() {
+            if (speedMode === 'slow') {
+                return { rate: 0.78, promptHint: '語速稍微放慢、字字清楚' };
+            }
+            if (speedMode === 'fast') {
+                return { rate: 1.15, promptHint: '語速稍微輕快活潑' };
+            }
+            return { rate: 0.95, promptHint: '語速自然適中' };
+        }
+
+        // 停止所有正在播放或生成中的語音（避免切題重疊）
+        function stopSpeaking() {
+            speakRequestId++;
+
+            if (speakTimer) {
+                clearTimeout(speakTimer);
+                speakTimer = null;
+            }
+            if (currentAbortController) {
+                currentAbortController.abort();
+                currentAbortController = null;
+            }
+            if (currentAudio) {
+                try {
+                    currentAudio.pause();
+                    currentAudio.currentTime = 0;
+                } catch (e) { /* ignore */ }
+                currentAudio = null;
+            }
+            if (speechSupported) {
+                window.speechSynthesis.cancel();
+            }
+            currentUtterance = null;
+            setReplayBtnState('idle');
+            setPreviewBtnState('idle');
+        }
+
+        // 更新測驗區「再念一次」按鈕狀態（idle | loading | speaking）
+        function setReplayBtnState(state) {
+            isGeneratingAudio = state === 'loading';
+            isSpeakingQuestion = state === 'speaking';
+
+            elReplayBtn.classList.remove('speaking-active', 'loading-voice', 'from-orange-500', 'to-red-500', 'from-purple-500', 'to-amber-500', 'from-orange-400', 'to-amber-500');
+
+            if (state === 'loading') {
+                elReplayBtn.textContent = '🎙️ AI 腔調生成中...';
+                elReplayBtn.classList.add('loading-voice', 'from-purple-500', 'to-amber-500');
+            } else if (state === 'speaking') {
+                elReplayBtn.textContent = '🔊 朗讀中...';
+                elReplayBtn.classList.add('speaking-active', 'from-orange-500', 'to-red-500');
+            } else {
+                elReplayBtn.textContent = '🔊 再念一次';
+                elReplayBtn.classList.add('from-orange-400', 'to-amber-500');
+            }
+        }
+
+        // 更新首頁「試聽腔調」按鈕狀態
+        function setPreviewBtnState(state) {
+            if (!elPreviewAccentBtn) return;
+            elPreviewAccentBtn.classList.remove('loading-voice', 'speaking-active');
+            if (state === 'loading') {
+                elPreviewAccentBtn.textContent = '🎙️ AI 腔調生成中...';
+                elPreviewAccentBtn.classList.add('loading-voice');
+            } else if (state === 'speaking') {
+                elPreviewAccentBtn.textContent = '🔊 試聽中...';
+                elPreviewAccentBtn.classList.add('speaking-active');
+            } else {
+                elPreviewAccentBtn.textContent = '🔊 試聽腔調';
+            }
+        }
+
+        // Base64 轉 ArrayBuffer
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // 將 Gemini TTS 回傳的 Signed PCM16 轉換為可播放的 WAV Blob
+        function pcmToWav(pcm16, sampleRate) {
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+            const blockAlign = numChannels * (bitsPerSample / 8);
+            const dataSize = pcm16.length * 2;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM format
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
+            }
+
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // 透過 Gemini TTS API 生成特色腔調音檔（含指數退避重試與 15 秒逾時保護）
+        async function fetchGeminiTtsAudioUrl(text, accentKey, signal) {
+            const accent = ACCENT_CONFIGS[accentKey] || ACCENT_CONFIGS['tw_child'];
+            const speedCfg = getSpeedConfig();
+            const promptText = `${accent.promptStyle}（${speedCfg.promptHint}，只唸出冒號後的原文，不要加上多餘解釋）：${text}`;
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent?key=${GEMINI_TTS_API_KEY}`;
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: accent.voiceName }
+                        }
+                    }
+                },
+                model: GEMINI_TTS_MODEL
+            };
+
+            const retryDelays = [1000, 2000];
+            let lastError = null;
+
+            for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+                if (signal.aborted) {
+                    throw new DOMException('Aborted', 'AbortError');
+                }
+
+                // 單次請求逾時控制（15 秒），避免過早中斷而跳回瀏覽器系統語音
+                const timeoutController = new AbortController();
+                const onParentAbort = () => timeoutController.abort();
+                signal.addEventListener('abort', onParentAbort, { once: true });
+                const timeoutId = setTimeout(() => timeoutController.abort(), 15000);
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        signal: timeoutController.signal
+                    });
+
+                    clearTimeout(timeoutId);
+                    signal.removeEventListener('abort', onParentAbort);
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const part = result?.candidates?.[0]?.content?.parts?.[0];
+                    const audioData = part?.inlineData?.data;
+                    const mimeType = part?.inlineData?.mimeType;
+
+                    if (audioData && mimeType && mimeType.startsWith('audio/')) {
+                        const rateMatch = mimeType.match(/rate=(\d+)/);
+                        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                        const pcmBuffer = base64ToArrayBuffer(audioData);
+                        const pcm16 = new Int16Array(pcmBuffer);
+                        const wavBlob = pcmToWav(pcm16, sampleRate);
+                        return URL.createObjectURL(wavBlob);
+                    }
+
+                    throw new Error('Missing audio inlineData');
+                } catch (err) {
+                    clearTimeout(timeoutId);
+                    signal.removeEventListener('abort', onParentAbort);
+                    lastError = err;
+
+                    if (signal.aborted) {
+                        throw err;
+                    }
+
+                    // 依指數退避重試（不輸出 console.error）
+                    if (attempt < retryDelays.length) {
+                        await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]));
+                    }
+                }
+            }
+
+            throw lastError || new Error('Gemini TTS failed');
+        }
+
+        // 播放 WAV Audio URL
+        function playAudioUrl(audioUrl, { isQuestionReading, isPreview, requestId }) {
+            return new Promise((resolve, reject) => {
+                if (requestId !== speakRequestId) {
+                    resolve();
+                    return;
+                }
+
+                const audio = new Audio(audioUrl);
+                currentAudio = audio;
+
+                audio.onplay = () => {
+                    if (requestId !== speakRequestId) return;
+                    if (isQuestionReading) setReplayBtnState('speaking');
+                    if (isPreview) setPreviewBtnState('speaking');
+                };
+
+                audio.onended = () => {
+                    if (requestId === speakRequestId) {
+                        if (isQuestionReading) setReplayBtnState('idle');
+                        if (isPreview) setPreviewBtnState('idle');
+                        currentAudio = null;
+                    }
+                    resolve();
+                };
+
+                audio.onerror = (e) => {
+                    if (requestId === speakRequestId) {
+                        currentAudio = null;
+                    }
+                    reject(e);
+                };
+
+                audio.play().catch(reject);
+            });
+        }
+
+        // 備援引擎：使用瀏覽器 Web Speech API 智慧偵測地區語音播放（優先匹配 Edge 內建方言語音）
+        function speakWithWebSpeech(text, accentKey, { isQuestionReading, isPreview, requestId }) {
+            if (!speechSupported || requestId !== speakRequestId) {
+                if (isQuestionReading) setReplayBtnState('idle');
+                if (isPreview) setPreviewBtnState('idle');
+                return;
+            }
+
+            updateEngineBadge('system');
+            loadSystemVoices();
+
+            const accent = ACCENT_CONFIGS[accentKey] || ACCENT_CONFIGS['tw_child'];
+            const speedCfg = getSpeedConfig();
+
+            let matchedVoice = null;
+            if (systemVoices.length > 0) {
+                for (const matcher of accent.fallbackMatchers) {
+                    const found = systemVoices.find(matcher);
+                    if (found) {
+                        matchedVoice = found;
+                        break;
+                    }
+                }
+                if (!matchedVoice) {
+                    matchedVoice = systemVoices.find(v => /^zh/i.test(v.lang)) || null;
+                }
+            }
+
+            speakTimer = setTimeout(() => {
+                if (requestId !== speakRequestId) return;
+                try {
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    currentUtterance = utterance;
+                    utterance.lang = matchedVoice ? matchedVoice.lang : accent.fallbackLang;
+                    if (matchedVoice) utterance.voice = matchedVoice;
+                    utterance.pitch = accent.fallbackPitch;
+                    utterance.rate = Math.max(0.6, Math.min(1.5, speedCfg.rate + accent.fallbackRateOffset));
+
+                    utterance.onstart = () => {
+                        if (requestId !== speakRequestId) return;
+                        if (isQuestionReading) setReplayBtnState('speaking');
+                        if (isPreview) setPreviewBtnState('speaking');
+                    };
+                    utterance.onend = () => {
+                        if (requestId === speakRequestId) {
+                            if (isQuestionReading) setReplayBtnState('idle');
+                            if (isPreview) setPreviewBtnState('idle');
+                            currentUtterance = null;
+                        }
+                    };
+                    utterance.onerror = () => {
+                        if (requestId === speakRequestId) {
+                            if (isQuestionReading) setReplayBtnState('idle');
+                            if (isPreview) setPreviewBtnState('idle');
+                            currentUtterance = null;
+                        }
+                    };
+
+                    if (isQuestionReading) setReplayBtnState('speaking');
+                    if (isPreview) setPreviewBtnState('speaking');
+                    window.speechSynthesis.speak(utterance);
+                } catch (err) {
+                    if (isQuestionReading) setReplayBtnState('idle');
+                    if (isPreview) setPreviewBtnState('idle');
+                }
+            }, 60);
+        }
+
+        // 統一朗讀入口：優先讀取快取 → Gemini TTS 主引擎 → 失敗時無縫切換 Web Speech API
+        async function speakText(text, options = {}) {
+            if (!text) return;
+
+            const isQuestionReading = typeof options === 'boolean' ? options : Boolean(options.isQuestionReading);
+            const isPreview = typeof options === 'object' ? Boolean(options.isPreview) : false;
+            const accentKey = (typeof options === 'object' && options.accentKey)
+                ? options.accentKey
+                : currentQuestionAccent;
+
+            stopSpeaking();
+            const requestId = speakRequestId;
+            const cacheKey = `${accentKey}|${speedMode}|${text}`;
+
+            // 1. 若快取已有相同音檔，直接秒播
+            if (ttsCache.has(cacheKey)) {
+                updateEngineBadge('ai');
+                try {
+                    await playAudioUrl(ttsCache.get(cacheKey), { isQuestionReading, isPreview, requestId });
+                    return;
+                } catch (err) {
+                    if (requestId !== speakRequestId) return;
+                }
+            }
+
+            // 2. 離線時直接使用瀏覽器系統語音備援
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                speakWithWebSpeech(text, accentKey, { isQuestionReading, isPreview, requestId });
+                return;
+            }
+
+            // 3. 呼叫 Gemini TTS 主引擎
+            if (isQuestionReading) setReplayBtnState('loading');
+            if (isPreview) setPreviewBtnState('loading');
+
+            const controller = new AbortController();
+            currentAbortController = controller;
+
+            try {
+                const audioUrl = await fetchGeminiTtsAudioUrl(text, accentKey, controller.signal);
+                if (requestId !== speakRequestId) return;
+
+                ttsCache.set(cacheKey, audioUrl);
+                updateEngineBadge('ai');
+                await playAudioUrl(audioUrl, { isQuestionReading, isPreview, requestId });
+            } catch (err) {
+                if (requestId !== speakRequestId) return;
+                // 主引擎失敗或逾時，無縫降級至 Web Speech API
+                speakWithWebSpeech(text, accentKey, { isQuestionReading, isPreview, requestId });
+            }
+        }
+
+        // 點擊「再念一次」按鈕（朗讀或變聲中點擊則停止，否則重播）
+        function handleReplayClick() {
+            if (isSpeakingQuestion || isGeneratingAudio) {
+                stopSpeaking();
+            } else if (quizList[currentIndex]) {
+                speakText(quizList[currentIndex].explanation, {
+                    accentKey: currentQuestionAccent,
+                    isQuestionReading: true
+                });
+            }
+        }
+
+        // 朗讀目前題目的正確圈詞
+        function speakCurrentAnswer() {
+            if (quizList[currentIndex]) {
+                speakText(quizList[currentIndex].word, {
+                    accentKey: currentQuestionAccent,
+                    isQuestionReading: false
+                });
+            }
+        }
+
+        // 切換語速
+        function setSpeechSpeed(mode) {
+            speedMode = mode;
+            ['slow', 'normal', 'fast'].forEach(m => {
+                const btn = document.getElementById(`speed-${m}`);
+                if (m === mode) {
+                    btn.className = 'px-2.5 py-1 rounded-lg text-sm font-bold bg-amber-400 text-white shadow-sm transition-colors';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-lg text-sm font-bold text-gray-600 hover:bg-yellow-100 transition-colors';
+                }
+            });
+        }
+
+        // 切換自動朗讀開關
+        function toggleAutoRead() {
+            autoReadEnabled = !autoReadEnabled;
+            const btn = document.getElementById('auto-read-btn');
+            if (autoReadEnabled) {
+                btn.textContent = '🔊 自動朗讀：開';
+                btn.className = 'bg-green-100 hover:bg-green-200 text-green-800 border border-green-300 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-all';
+            } else {
+                btn.textContent = '🔇 自動朗讀：關';
+                btn.className = 'bg-gray-100 hover:bg-gray-200 text-gray-600 border border-gray-300 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-all';
+                stopSpeaking();
+            }
+        }
+
+        // 切換純聽力模式開關
+        function toggleListeningMode() {
+            listeningModeEnabled = !listeningModeEnabled;
+            const btn = document.getElementById('listening-mode-btn');
+            if (listeningModeEnabled) {
+                btn.textContent = '🙈 純聽力模式：開';
+                btn.className = 'bg-purple-100 hover:bg-purple-200 text-purple-800 border border-purple-300 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-all';
+            } else {
+                btn.textContent = '🙈 純聽力模式：關';
+                btn.className = 'bg-white hover:bg-purple-50 text-gray-700 border border-gray-300 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-all';
+            }
+            updateQuestionVisibility();
+        }
+
+        // 根據純聽力模式與是否已顯示答案，更新題目文字顯示
+        function updateQuestionVisibility() {
+            if (listeningModeEnabled && !isAnswerShown) {
+                elQuestionDesc.classList.add('hidden');
+                elListeningPlaceholder.classList.remove('hidden');
+            } else {
+                elQuestionDesc.classList.remove('hidden');
+                elListeningPlaceholder.classList.add('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 4. 選課互動、Fisher-Yates 洗牌與四字詞語優先出題邏輯
+        // =========================================================================
+
+        // Fisher-Yates 隨機洗牌演算法
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // 將題庫分為「四字詞語」與「其他語詞」，各自洗牌後合併（四字詞語絕對優先）
+        function prepareQuizData(items) {
+            const fourCharWords = items.filter(item => item.word.length === 4);
+            const otherWords = items.filter(item => item.word.length !== 4);
+            return [...shuffleArray(fourCharWords), ...shuffleArray(otherWords)];
+        }
+
+        // 更新首頁已勾選總題數
+        function updateSelectedCount() {
+            let total = 0;
+            lessonMap.forEach(({ id, title }) => {
+                const checkbox = document.getElementById(id);
+                if (checkbox && checkbox.checked) {
+                    total += allLessonsData[title].length;
+                }
+            });
+            elSelectedTotalCount.textContent = total;
+            if (total > 0) {
+                elSelectionError.classList.add('hidden');
+            }
+        }
+
+        // 快捷勾選單一單元（勾選指定單元，取消其他單元）
+        function selectUnit(unitNum) {
+            const checkboxes = document.querySelectorAll('.lesson-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = Number(cb.dataset.unit) === unitNum;
+            });
+            updateSelectedCount();
+        }
+
+        // 全部勾選／全部取消切換
+        function toggleAllLessons() {
+            const checkboxes = Array.from(document.querySelectorAll('.lesson-checkbox'));
+            const allChecked = checkboxes.every(cb => cb.checked);
+            checkboxes.forEach(cb => {
+                cb.checked = !allChecked;
+            });
+            updateSelectedCount();
+        }
+
+        // 開始一般測驗（依首頁勾選的課別）
+        function startNormalQuiz() {
+            let selectedItems = [];
+            lessonMap.forEach(({ id, title }) => {
+                const checkbox = document.getElementById(id);
+                if (checkbox && checkbox.checked) {
+                    selectedItems = selectedItems.concat(
+                        allLessonsData[title].map(item => ({ ...item, lesson: title }))
+                    );
+                }
+            });
+
+            if (selectedItems.length === 0) {
+                elSelectionError.classList.remove('hidden');
+                return;
+            }
+            elSelectionError.classList.add('hidden');
+
+            // 點擊按鈕時解鎖語音引擎
+            unlockSpeechEngine();
+
+            beginQuizWithItems(selectedItems);
+        }
+
+        // 只重測錯題
+        function retryWrongAnswers() {
+            if (wrongAnswers.length === 0) return;
+            unlockSpeechEngine();
+            const itemsToRetry = [...wrongAnswers];
+            beginQuizWithItems(itemsToRetry);
+        }
+
+        // 共用測驗啟動流程
+        function beginQuizWithItems(items) {
+            quizList = prepareQuizData(items);
+            currentIndex = 0;
+            score = 0;
+            wrongAnswers = [];
+
+            elTotalQuestions.textContent = quizList.length;
+            updateScoreDisplay();
+
+            screenStart.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            screenQuiz.classList.remove('hidden');
+
+            // 等待畫面顯示後初始化畫布解析度
+            requestAnimationFrame(() => {
+                initCanvasSize();
+                loadQuestion();
+            });
+        }
+
+        // 載入當前題目
+        function loadQuestion() {
+            stopSpeaking();
+            const currentItem = quizList[currentIndex];
+            isAnswerShown = false;
+
+            // 若為隨機盲盒模式，每換一題就隨機抽取一種腔調並顯示標籤
+            const activeAccent = resolveQuestionAccent();
+
+            elQuestionNum.textContent = currentIndex + 1;
+            elLessonBadge.textContent = currentItem.lesson || '';
+            elQuestionDesc.textContent = currentItem.explanation;
+
+            // 四字詞語挑戰徽章
+            if (currentItem.word.length === 4) {
+                elFourCharBadge.classList.remove('hidden');
+            } else {
+                elFourCharBadge.classList.add('hidden');
+            }
+
+            // 更新純聽力模式顯示狀態
+            updateQuestionVisibility();
+
+            // 重置手寫板與答案區
+            clearCanvas();
+            elCorrectAnswerArea.classList.add('hidden');
+            elShowAnswerBtn.classList.remove('hidden');
+            elJudgeBtns.classList.add('hidden');
+
+            // 若開啟自動朗讀，自動以本題腔調朗讀題目解釋
+            if (autoReadEnabled) {
+                speakText(currentItem.explanation, {
+                    accentKey: activeAccent,
+                    isQuestionReading: true
+                });
+            }
+        }
+
+        // =========================================================================
+        // 5. 大屏手寫畫布 (Canvas) 邏輯（支援高解析度 DPR 與縮放保留筆畫）
+        // =========================================================================
+
+        function initCanvasSize() {
+            const parent = canvas.parentElement;
+            if (!parent) return;
+            const rect = parent.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            redrawAllStrokes();
+        }
+
+        // 重繪已儲存的筆畫（確保視窗調整大小時不遺失字跡）
+        function redrawAllStrokes() {
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+
+            for (const stroke of strokes) {
+                if (stroke.points.length === 0) continue;
+                ctx.beginPath();
+                ctx.strokeStyle = stroke.color;
+                ctx.lineWidth = stroke.size;
+                ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+                for (let i = 1; i < stroke.points.length; i++) {
+                    ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+                }
+                if (stroke.points.length === 1) {
+                    ctx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1);
+                }
+                ctx.stroke();
+                ctx.closePath();
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            if (!screenQuiz.classList.contains('hidden')) {
+                initCanvasSize();
+            }
+        });
+
+        function getCanvasPosition(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const pos = getCanvasPosition(e);
+            currentStroke = {
+                color: penColor,
+                size: penSize,
+                points: [pos]
+            };
+            strokes.push(currentStroke);
+
+            ctx.beginPath();
+            ctx.strokeStyle = penColor;
+            ctx.lineWidth = penSize;
+            ctx.moveTo(pos.x, pos.y);
+            ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
+            ctx.stroke();
+        }
+
+        function draw(e) {
+            if (!isDrawing || !currentStroke) return;
+            const pos = getCanvasPosition(e);
+            currentStroke.points.push(pos);
+
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        }
+
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            currentStroke = null;
+            ctx.closePath();
+        }
+
+        function clearCanvas() {
+            strokes = [];
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+        }
+
+        // 切換筆色
+        function setPenColor(color, btnId) {
+            penColor = color;
+            ['color-black', 'color-blue', 'color-red'].forEach(id => {
+                document.getElementById(id).classList.toggle('tool-active', id === btnId);
+            });
+        }
+
+        // 切換筆刷粗細
+        function setPenSize(size, btnId) {
+            penSize = size;
+            ['size-thin', 'size-medium', 'size-thick'].forEach(id => {
+                const el = document.getElementById(id);
+                if (id === btnId) {
+                    el.className = 'px-3 py-1 rounded-lg text-sm font-bold bg-amber-400 text-white border border-amber-500 shadow-sm';
+                } else {
+                    el.className = 'px-3 py-1 rounded-lg text-sm font-bold bg-white border border-gray-300 text-gray-700 hover:bg-yellow-100';
+                }
+            });
+        }
+
+        // 綁定滑鼠事件
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDrawing);
+
+        // 綁定觸控事件（鎖定 touch-action 並防止大屏書寫時畫面捲動）
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 1) return;
+            e.preventDefault();
+            startDrawing(e);
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 1) return;
+            e.preventDefault();
+            draw(e);
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', stopDrawing);
+        canvas.addEventListener('touchcancel', stopDrawing);
+
+        // =========================================================================
+        // 6. 批改流程與結算畫面
+        // =========================================================================
+
+        function showAnswerText() {
+            const currentItem = quizList[currentIndex];
+            isAnswerShown = true;
+
+            // 若在純聽力模式，顯示答案時一併揭露題目文字
+            updateQuestionVisibility();
+
+            elCorrectAnswerText.textContent = currentItem.word;
+            elShowAnswerBtn.classList.add('hidden');
+            elCorrectAnswerArea.classList.remove('hidden');
+            elJudgeBtns.classList.remove('hidden');
+        }
+
+        function submitVerdict(isCorrect) {
+            stopSpeaking();
+            if (isCorrect) {
+                score++;
+                updateScoreDisplay();
+            } else {
+                wrongAnswers.push(quizList[currentIndex]);
+            }
+
+            setTimeout(goToNext, 250);
+        }
+
+        function goToNext() {
+            currentIndex++;
+            if (currentIndex < quizList.length) {
+                loadQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function updateScoreDisplay() {
+            elCurrentScore.textContent = score;
+        }
+
+        function showResult() {
+            stopSpeaking();
+            screenQuiz.classList.add('hidden');
+            screenResult.classList.remove('hidden');
+
+            const total = quizList.length;
+            const accuracy = total > 0 ? Math.round((score / total) * 100) : 0;
+
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-total').textContent = total;
+            document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+
+            const msgEl = document.getElementById('result-message');
+            if (accuracy === 100) {
+                msgEl.textContent = '太神啦！全部答對，向日葵班語詞大師就是你！ 🎉🌻';
+                msgEl.className = 'text-2xl sm:text-3xl mb-6 font-extrabold text-green-600';
+            } else if (accuracy >= 80) {
+                msgEl.textContent = '非常厲害！只有少數幾題答錯，繼續保持喔！ 👍✨';
+                msgEl.className = 'text-2xl sm:text-3xl mb-6 font-extrabold text-blue-600';
+            } else if (accuracy >= 60) {
+                msgEl.textContent = '表現不錯，把錯題再多聽幾次、多寫幾次會更棒！ 💪';
+                msgEl.className = 'text-2xl sm:text-3xl mb-6 font-extrabold text-orange-500';
+            } else {
+                msgEl.textContent = '沒關係，多聽多寫一定會越來越熟練，加油！ 🌟';
+                msgEl.className = 'text-2xl sm:text-3xl mb-6 font-extrabold text-amber-700';
+            }
+
+            // 錯題回顧清單
+            const wrongContainer = document.getElementById('wrong-answers-container');
+            const wrongList = document.getElementById('wrong-answers-list');
+            const wrongCount = document.getElementById('wrong-count');
+            const retryBtn = document.getElementById('retry-wrong-btn');
+
+            wrongList.innerHTML = '';
+
+            if (wrongAnswers.length > 0) {
+                wrongContainer.classList.remove('hidden');
+                retryBtn.classList.remove('hidden');
+                wrongCount.textContent = wrongAnswers.length;
+
+                wrongAnswers.forEach((item) => {
+                    const li = document.createElement('li');
+                    li.className = 'bg-white p-3.5 rounded-xl border border-orange-200 shadow-sm flex items-start justify-between gap-3';
+
+                    const textDiv = document.createElement('div');
+                    textDiv.className = 'flex-1 text-base sm:text-lg text-gray-700 leading-relaxed';
+                    const lessonTag = item.lesson
+                        ? `<div class="mb-1"><span class="inline-block text-xs font-bold text-amber-700 bg-yellow-100 px-2.5 py-0.5 rounded-full">${item.lesson}</span></div>`
+                        : '';
+                    textDiv.innerHTML = `${lessonTag}<span class="text-red-600 font-extrabold text-xl mr-1">${item.word}</span>：${item.explanation}`;
+
+                    const speakBtn = document.createElement('button');
+                    speakBtn.type = 'button';
+                    speakBtn.title = '朗讀此題';
+                    speakBtn.textContent = '🔊 朗讀';
+                    speakBtn.className = 'shrink-0 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3.5 py-2 rounded-xl text-sm sm:text-base transition-transform hover:scale-105 active:scale-95';
+                    speakBtn.addEventListener('click', () => {
+                        const reviewAccent = selectedAccent === 'random'
+                            ? FIXED_ACCENT_KEYS[Math.floor(Math.random() * FIXED_ACCENT_KEYS.length)]
+                            : selectedAccent;
+                        speakText(`${item.word}。${item.explanation}`, {
+                            accentKey: reviewAccent,
+                            isQuestionReading: false
+                        });
+                    });
+
+                    li.appendChild(textDiv);
+                    li.appendChild(speakBtn);
+                    wrongList.appendChild(li);
+                });
+            } else {
+                wrongContainer.classList.add('hidden');
+                retryBtn.classList.add('hidden');
+            }
+        }
+
+        function returnToMenu() {
+            stopSpeaking();
+            screenQuiz.classList.add('hidden');
+            screenResult.classList.add('hidden');
+            screenStart.classList.remove('hidden');
+            updateSelectedCount();
+        }
+
+        // 初始化首頁已勾選題數
+        updateSelectedCount();
+    </script>
+</body>
+</html>
