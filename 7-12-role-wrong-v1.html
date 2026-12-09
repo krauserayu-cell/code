@@ -212,6 +212,134 @@
       font-weight: 700;
     }
 
+    /* YouTube 自訂背景音樂設定列與懸浮控制列 */
+    .bgm-setup-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(49, 46, 129, 0.9));
+    }
+
+    .bgm-label {
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: #fef08a;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bgm-input {
+      flex: 1;
+      min-width: 210px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2.5px solid #475569;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .bgm-input::placeholder { color: #94a3b8; }
+    .bgm-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    .bgm-status {
+      font-size: 0.8rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      color: #cbd5e1;
+      border: 2px solid var(--ink);
+      white-space: nowrap;
+    }
+
+    .bgm-status.ready { background: #10b981; color: var(--ink); }
+    .bgm-status.error { background: #f43f5e; color: #fff; }
+
+    .bgm-action-btn {
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      border-radius: 11px;
+      white-space: nowrap;
+    }
+
+    .bgm-mini-bar {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 55;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 3px solid var(--ink);
+      box-shadow: 0 5px 0 var(--ink), 0 10px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .bgm-mini-tag {
+      font-size: 0.8rem;
+      font-weight: 900;
+      color: #fef08a;
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .bgm-mini-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0.95rem;
+      background: #312e81;
+      color: #fff;
+    }
+
+    .yt-frame-wrap {
+      position: fixed;
+      right: 14px;
+      bottom: 66px;
+      width: 1px;
+      height: 1px;
+      opacity: 0.01;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 54;
+      border-radius: 14px;
+      border: 3px solid var(--ink);
+      background: #000;
+      box-shadow: 0 6px 0 var(--ink), 0 12px 28px rgba(0, 0, 0, 0.6);
+      transition: width 0.2s ease, height 0.2s ease, opacity 0.2s ease;
+    }
+
+    .yt-frame-wrap.visible {
+      width: 260px;
+      height: 146px;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .yt-frame-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
     .section-heading {
       display: flex;
       align-items: center;
@@ -2118,12 +2246,20 @@
         </div>
       </div>
 
-      <div class="section-heading">
-        <span>📚 第一步：選擇挑戰課別與題庫</span>
-        <span id="selectedSummary" style="font-size:0.88rem;color:#67e8f9;">目前選擇：第七課（10 題）</span>
+      <!-- YouTube 自訂背景音樂設定列 -->
+      <div class="comic-card bgm-setup-bar">
+        <span class="bgm-label">🎵 背景音樂 (YouTube)</span>
+        <input id="ytUrlInput" class="bgm-input" type="text" placeholder="貼上 YouTube 連結（開始遊戲時自動循環播放）..." />
+        <span id="ytStatusBadge" class="bgm-status">未設定</span>
+        <button id="ytTestBtn" class="comic-btn bgm-action-btn" type="button" style="background:linear-gradient(135deg,#67e8f9,#38bdf8);">▶️ 試聽</button>
+        <button id="ytClearBtn" class="comic-btn bgm-action-btn hidden" type="button" style="background:#475569;color:#fff;" title="清除連結">✕</button>
       </div>
 
-      <!-- 九大課別與題庫目錄網格 -->
+      <div class="section-heading">
+        <span>📚 第一步：選擇課別或生活用語題庫</span>
+        <span id="selectedSummary" style="font-size:0.86rem;color:#67e8f9;">目前選擇：第七課｜高第的魔法建築（10 題）</span>
+      </div>
+
       <div id="catalogGrid" class="catalog-grid"></div>
 
       <div class="section-heading">
@@ -2482,6 +2618,24 @@
     </section>
   </main>
 
+  <!-- YouTube 背景音樂播放器與懸浮控制列 -->
+  <div id="ytFrameWrap" class="yt-frame-wrap">
+    <iframe
+      id="ytPlayerIframe"
+      src="about:blank"
+      title="YouTube 遊戲背景音樂"
+      allow="autoplay; encrypted-media; picture-in-picture"
+      referrerpolicy="strict-origin-when-cross-origin">
+    </iframe>
+  </div>
+
+  <div id="bgmMiniBar" class="bgm-mini-bar hidden">
+    <span id="bgmMiniTag" class="bgm-mini-tag">🎵 BGM 播放中</span>
+    <button id="bgmPlayPauseBtn" class="comic-btn bgm-mini-btn" type="button" title="暫停／播放背景音樂">⏸️</button>
+    <button id="bgmMuteBtn" class="comic-btn bgm-mini-btn" type="button" title="靜音／取消靜音">🔊</button>
+    <button id="bgmShowVideoBtn" class="comic-btn bgm-mini-btn" type="button" title="展開／收合 YouTube 視窗">📺</button>
+  </div>
+
   <script>
     /**
      * ============================================================================
@@ -2595,6 +2749,182 @@
         gameOver() {
           [392, 349, 311, 261].forEach((n, i) => tone(n, 0.24, 'sawtooth', 0.11, i * 0.22, n * 0.9));
         }
+      };
+    })();
+
+    /* ==========================================================================
+       1-B. YouTube 背景音樂（BGM）自動播放與懸浮控制引擎
+       ========================================================================== */
+    const BGM = (() => {
+      const STORAGE_KEY = 'typo_monster_yt_url';
+      let videoId = null;
+      let loadedVideoId = null;
+      let isPlaying = false;
+      let isMuted = false;
+      let videoVisible = false;
+
+      /** 解析各種 YouTube 網址格式（一般影片、短網址、Shorts、YouTube Music、Embed） */
+      function extractVideoId(input) {
+        if (!input) return null;
+        const text = input.trim();
+        if (/^[a-zA-Z0-9_-]{11}$/.test(text)) return text;
+        const match = text.match(
+          /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+        );
+        return match ? match[1] : null;
+      }
+
+      /** 透過 postMessage 控制 YouTube 內嵌播放器 */
+      function sendCommand(func, args = []) {
+        try {
+          const iframe = $('ytPlayerIframe');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage(
+              JSON.stringify({ event: 'command', func, args }),
+              '*'
+            );
+          }
+        } catch (e) {}
+      }
+
+      function updateUI() {
+        const badge = $('ytStatusBadge');
+        const clearBtn = $('ytClearBtn');
+        const testBtn = $('ytTestBtn');
+        const inputVal = $('ytUrlInput').value.trim();
+
+        clearBtn.classList.toggle('hidden', !inputVal);
+
+        if (!inputVal) {
+          badge.textContent = '未設定';
+          badge.className = 'bgm-status';
+          testBtn.disabled = true;
+          testBtn.textContent = '▶️ 試聽';
+        } else if (videoId) {
+          badge.textContent = isPlaying ? '🎵 播放中' : '✅ 已就緒';
+          badge.className = 'bgm-status ready';
+          testBtn.disabled = false;
+          testBtn.textContent = isPlaying ? '⏹️ 停止' : '▶️ 試聽';
+        } else {
+          badge.textContent = '⚠️ 連結格式無效';
+          badge.className = 'bgm-status error';
+          testBtn.disabled = true;
+          testBtn.textContent = '▶️ 試聽';
+        }
+
+        const miniBar = $('bgmMiniBar');
+        miniBar.classList.toggle('hidden', !loadedVideoId);
+        $('bgmMiniTag').textContent = isPlaying ? (isMuted ? '🔇 BGM 靜音' : '🎵 BGM 播放中') : '⏸️ BGM 已暫停';
+        $('bgmPlayPauseBtn').textContent = isPlaying ? '⏸️' : '▶️';
+        $('bgmMuteBtn').textContent = isMuted ? '🔇' : '🔊';
+        $('ytFrameWrap').classList.toggle('visible', videoVisible && Boolean(loadedVideoId));
+      }
+
+      function handleUrlChange(raw) {
+        const cleaned = (raw || '').trim();
+        videoId = extractVideoId(cleaned);
+        try {
+          if (cleaned) localStorage.setItem(STORAGE_KEY, cleaned);
+          else localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+
+        if (!videoId && loadedVideoId) {
+          stop();
+        } else {
+          updateUI();
+        }
+      }
+
+      function play() {
+        if (!videoId) return;
+        const iframe = $('ytPlayerIframe');
+        if (loadedVideoId !== videoId) {
+          loadedVideoId = videoId;
+          isMuted = false;
+          iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}&enablejsapi=1&rel=0`;
+        } else {
+          sendCommand('playVideo');
+        }
+        isPlaying = true;
+        updateUI();
+      }
+
+      function pause() {
+        if (!loadedVideoId) return;
+        sendCommand('pauseVideo');
+        isPlaying = false;
+        updateUI();
+      }
+
+      function stop() {
+        const iframe = $('ytPlayerIframe');
+        if (iframe) iframe.src = 'about:blank';
+        loadedVideoId = null;
+        isPlaying = false;
+        isMuted = false;
+        videoVisible = false;
+        updateUI();
+      }
+
+      function togglePlayPause() {
+        if (!loadedVideoId) return;
+        if (isPlaying) pause();
+        else play();
+      }
+
+      function toggleMute() {
+        if (!loadedVideoId) return;
+        isMuted = !isMuted;
+        sendCommand(isMuted ? 'mute' : 'unMute');
+        updateUI();
+      }
+
+      function toggleVideoVisible() {
+        videoVisible = !videoVisible;
+        updateUI();
+      }
+
+      function init() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            $('ytUrlInput').value = saved;
+            videoId = extractVideoId(saved);
+          }
+        } catch (e) {}
+
+        $('ytUrlInput').addEventListener('input', e => handleUrlChange(e.target.value));
+        $('ytTestBtn').addEventListener('click', () => {
+          SoundFX.click();
+          if (isPlaying) stop();
+          else play();
+        });
+        $('ytClearBtn').addEventListener('click', () => {
+          SoundFX.click();
+          $('ytUrlInput').value = '';
+          handleUrlChange('');
+        });
+        $('bgmPlayPauseBtn').addEventListener('click', () => {
+          SoundFX.click();
+          togglePlayPause();
+        });
+        $('bgmMuteBtn').addEventListener('click', () => {
+          SoundFX.click();
+          toggleMute();
+        });
+        $('bgmShowVideoBtn').addEventListener('click', () => {
+          SoundFX.click();
+          toggleVideoVisible();
+        });
+
+        updateUI();
+      }
+
+      return {
+        init,
+        playForGame: () => { if (videoId) play(); },
+        pause,
+        stop
       };
     })();
 
@@ -3308,6 +3638,7 @@
       $('timerWrap').classList.toggle('hidden', !State.timedMode);
       $('relaxedStrip').classList.toggle('hidden', State.timedMode);
 
+      BGM.playForGame();
       showScreen('battle');
       updateSingleHUD();
       spawnMonsterForWave();
@@ -4069,6 +4400,7 @@
         startPkDuelTimer();
       }
 
+      BGM.playForGame();
       showScreen('pk');
     }
 
@@ -4630,6 +4962,7 @@
       renderCatalog();
       renderFighterSelectors();
       updateHomeUI();
+      BGM.init();
 
       // 計時模式切換
       $('timerModeBtn').addEventListener('click', () => {
@@ -4694,6 +5027,7 @@
       $('confirmQuitBtn').addEventListener('click', () => {
         SoundFX.click();
         stopAllTimers();
+        BGM.pause();
         $('quitModal').classList.add('hidden');
         showScreen('home');
       });
@@ -4704,7 +5038,7 @@
         else if (State.lastPlayMode === 'pk-duel') startPkGame('duel');
         else startSingleGame(State.lastPlayMode);
       });
-      $('backHomeBtn').addEventListener('click', () => { SoundFX.click(); showScreen('home'); });
+      $('backHomeBtn').addEventListener('click', () => { SoundFX.click(); BGM.pause(); showScreen('home'); });
 
       $('filterAllBtn').addEventListener('click', () => {
         SoundFX.click();
